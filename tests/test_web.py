@@ -39,7 +39,7 @@ def test_rank_returns_top_passages():
     page = {"url": "https://gst.gov.in/a", "title": "GSTR-1",
             "text": "GSTR-1 is due on the 11th of the following month.\n" + "Unrelated text about weather.\n" * 40}
     chunks = web.passages(page)
-    hits = web.rank("When is GSTR-1 due?", chunks, embed_fn=lambda texts: [[1.0, 0.0]] * len(texts))
+    hits = web.rank("When is GSTR-1 due?", chunks, score_fn=lambda q, texts: [1.0 if "GSTR-1" in t else 0.1 for t in texts])
     assert hits and "11th" in hits[0].chunk.text
 
 
@@ -93,7 +93,7 @@ def test_site_index_searches_saved_pages(tmp_path):
     for i, p in enumerate(pages):
         (tmp_path / f"{i}.json").write_text(json.dumps(p), encoding="utf-8")
     idx = SiteIndex(tmp_path)
-    hits = idx.search("When is GSTR-1 due?", embed_fn=lambda texts: [[1.0, 0.0]] * len(texts))
+    hits = idx.search("When is GSTR-1 due?", score_fn=lambda q, texts: [1.0 if "GSTR-1" in t else 0.1 for t in texts])
     assert idx.pages == 2 and hits[0].chunk.meta["link"] == "https://tutorial.gst.gov.in/a"
     assert hits[0].chunk.meta["date"] == "document date unknown; fetched 2026-12-11"
 

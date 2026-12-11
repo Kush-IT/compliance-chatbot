@@ -65,17 +65,26 @@ def _hit(doc, sim):
     return Hit(Chunk(doc + "#0", doc, {"doc": doc, "source": doc, "link": doc, "date": "x"}), 0.0, sim, 0.0)
 
 
-def test_document_hits_mixes_saved_pages_with_preference(monkeypatch):
-    from app.rag import retrieve
+def test_ranked_pool_reranks_all_sources_with_knowledge_head_start(monkeypatch):
+    from app.rag import rerank, retrieve
     from app.web import site_index
-    kf = [_hit("gst_gstr-1.md", 0.711), _hit("gst_gstr-3b.md", 0.659)]
-    web = [_hit("https://tutorial.gst.gov.in/GSTR_1.htm", 0.772), _hit("https://cbic-gst.gov.in/x.pdf", 0.70)]
+    from app.laws import index as law_index
+    kf = [_hit("gst_gstr-1.md", 0.71), _hit("gst_gstr-3b.md", 0.66)]
+    web = [_hit("https://tutorial.gst.gov.in/GSTR_1.htm", 0.0)]
+    law = [_hit("CGST Act s.37", 0.0)]
+    web[0].rerank, law[0].rerank = 0.95, 0.80
+    kf_scores = {"gst_gstr-1.md#0": 0.90, "gst_gstr-3b.md#0": 0.50}
     monkeypatch.setattr(retrieve, "search", lambda q, k=None, index=None: kf)
+    monkeypatch.setattr(rerank, "scores", lambda q, texts: [kf_scores[h.chunk.id] for h in kf])
     monkeypatch.setattr(site_index, "get_site_index", lambda: type("I", (), {"search": lambda self, q, k=3: web})())
+    monkeypatch.setattr(law_index, "get_law_index", lambda: type("L", (), {"search": lambda self, q, k=5: law})())
     monkeypatch.setattr(pipeline, "web_enabled", lambda: True)
-    docs = [h.chunk.meta["doc"] for h in pipeline.document_hits("q")]
-    # 0.711+0.08 > 0.772 > 0.659+0.08 > 0.70: knowledge file first, the better official page still gets in
-    assert docs == ["gst_gstr-1.md", "https://tutorial.gst.gov.in/GSTR_1.htm", "gst_gstr-3b.md"]
+    monkeypatch.setattr(pipeline, "laws_enabled", lambda: True)
+    docs = [h.chunk.meta["doc"] for h in pipeline.ranked_pool("q")]
+    # 0.95 > 0.90+0.04 > 0.80 > 0.50+0.04
+    assert docs == ["https://tutorial.gst.gov.in/GSTR_1.htm", "gst_gstr-1.md", "CGST Act s.37", "gst_gstr-3b.md"]
+    hits = pipeline.document_hits("q", embed_fn=lambda texts: [[1.0, 0.0]] + [[0.6, 0.8]] * (len(texts) - 1))
+    assert [round(h.similarity, 2) for h in hits] == [0.6, 0.71, 0.6]  # reranked passages get a similarity for the gate
 
 
 def test_answer_citing_official_page_is_labelled_web(rows):
@@ -89,3 +98,9 @@ def test_answer_citing_official_page_is_labelled_web(rows):
     events = list(pipeline.ask_stream("Can I file GSTR-1 early?", rows,
                                       rag_stream=lambda q: iter([{"type": "checked", "answer": a}])))
     assert events[-1]["source"] == "web" and events[-1]["note"] == pipeline.WEB_LABEL
+
+
+def test_register_does_not_answer_for_another_named_law(rows):
+    reg = type("R", (), {"matched": True, "score": 9, "form_hit": True, "row_id": rows[0]["id"]})()
+    assert pipeline.register_is_enough("When is it due?", reg, rows)
+    assert not pipeline.register_is_enough("Under the Code on Wages, when must wages be paid?", reg, rows)

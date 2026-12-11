@@ -27,6 +27,7 @@ class Settings:
     # Live fallback to official government websites (Brave Search API). Off when no key is set.
     brave_api_key: str = field(default_factory=lambda: os.getenv("BRAVE_API_KEY", ""))
     web_fallback: bool = field(default_factory=lambda: os.getenv("WEB_FALLBACK", "1") == "1")
+    laws: bool = field(default_factory=lambda: os.getenv("LAWS", "1") != "0")  # search Acts/Rules (python -m app.laws.index)
 
 
 settings = Settings()

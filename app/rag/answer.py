@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from app.rag.ollama import chat, chat_stream
 from app.rag.retrieve import Hit, search
 
-MIN_SIMILARITY = 0.50
+MIN_SIMILARITY = 0.50  # the reranker can't be the gate: it scored 3 of 6 "not in documents" questions above 0.99
 NOT_FOUND_TEXT = ("I could not find this in the loaded documents. "
                   "Check the official notification or ask your adviser.")
 SYSTEM = """You answer questions about Indian compliance (GST, TDS, Companies Act, EPF, ESI).

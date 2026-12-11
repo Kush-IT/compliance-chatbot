@@ -6,12 +6,12 @@ from rank_bm25 import BM25Plus  # stays positive on the few passages one page gi
 
 from app.rag.chunker import MAX_CHARS, Chunk
 from app.rag.index import tokens
-from app.rag.ollama import embed
-from app.rag.retrieve import Hit, rrf
+from app.rag import rerank as reranker
+from app.rag.retrieve import Hit
 from app.web import official
 
 MAX_PAGES = 3
-KEYWORD_CANDIDATES = 12
+KEYWORD_CANDIDATES = 30
 
 
 YEAR_RE = re.compile(r"(?<!\d)(20[0-3]\d)(?!\d)")
@@ -62,18 +62,14 @@ def gather(question: str, search=official.search, fetch=official.fetch) -> list[
     return chunks
 
 
-def rerank(question: str, shortlist: list[tuple[Chunk, float]], k: int = 3, embed_fn=embed) -> list[Hit]:
-    """bge-m3 similarity on a keyword shortlist, merged with the keyword order by RRF."""
+def rerank(question: str, shortlist: list[tuple[Chunk, float]], k: int = 3, score_fn=None) -> list[Hit]:
+    """Cross-encoder scores on a keyword shortlist; best k first."""
     if not shortlist:
         return []
-    vectors = embed_fn([question] + [c.text for c, _ in shortlist])
-    q = vectors[0]
-    sims = {c.id: sum(a * b for a, b in zip(q, v)) for (c, _), v in zip(shortlist, vectors[1:])}
-    kw = [(c.id, score) for c, score in shortlist]
-    fused = rrf(sorted(sims.items(), key=lambda x: -x[1]), kw)
-    by_id = {c.id: c for c, _ in shortlist}
-    top = sorted(fused, key=lambda cid: -fused[cid])[:k]
-    return [Hit(by_id[c], fused[c], sims.get(c, 0.0), dict(kw).get(c, 0.0)) for c in top]
+    score_fn = score_fn or reranker.scores
+    rr = score_fn(question, [c.text for c, _ in shortlist])
+    ranked = sorted(zip(shortlist, rr), key=lambda x: -x[1])[:k]
+    return [Hit(c, s, 0.0, kw, rerank=s) for (c, kw), s in ranked]
 
 
 def keyword_shortlist(question: str, chunks: list[Chunk], bm25=None, n: int = KEYWORD_CANDIDATES):
@@ -83,10 +79,10 @@ def keyword_shortlist(question: str, chunks: list[Chunk], bm25=None, n: int = KE
     return [(chunks[i], float(scores[i])) for i in best]
 
 
-def rank(question: str, chunks: list[Chunk], k: int = 3, embed_fn=embed) -> list[Hit]:
+def rank(question: str, chunks: list[Chunk], k: int = 3, score_fn=None) -> list[Hit]:
     if not chunks:
         return []
-    return rerank(question, keyword_shortlist(question, chunks), k, embed_fn)
+    return rerank(question, keyword_shortlist(question, chunks), k, score_fn)
 
 
 def web_hits(question: str) -> list[Hit]:

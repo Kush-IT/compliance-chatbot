@@ -6,7 +6,6 @@ from pathlib import Path
 from rank_bm25 import BM25Plus
 
 from app.rag.index import tokens
-from app.rag.ollama import embed
 from app.rag.retrieve import Hit
 from app.web.answer import is_stale, keyword_shortlist, passages, rerank
 from app.web.crawl import STORE
@@ -21,10 +20,10 @@ class SiteIndex:
         self.chunks = [c for page in pages for c in passages(page)]
         self.bm25 = BM25Plus([tokens(c.text) for c in self.chunks]) if self.chunks else None
 
-    def search(self, question: str, k: int = 3, embed_fn=embed) -> list[Hit]:
+    def search(self, question: str, k: int = 3, score_fn=None) -> list[Hit]:
         if not self.chunks:
             return []
-        return rerank(question, keyword_shortlist(question, self.chunks, self.bm25), k, embed_fn)
+        return rerank(question, keyword_shortlist(question, self.chunks, self.bm25), k, score_fn)
 
 
 @lru_cache(maxsize=1)

@@ -16,6 +16,7 @@ class Hit:
     score: float          # RRF score
     similarity: float     # best cosine similarity from the vector search (0 if not found there)
     keyword: float        # BM25 score (0 if not found there)
+    rerank: float | None = None  # cross-encoder relevance 0..1, when reranked
 
 
 @lru_cache(maxsize=1)

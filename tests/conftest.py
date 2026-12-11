@@ -84,3 +84,4 @@ def no_live_web(monkeypatch, request):
     if "real_web_switch" not in request.keywords:
         monkeypatch.setattr(pipeline, "web_enabled", lambda: False)
         monkeypatch.setattr(pipeline, "live_search_enabled", lambda: False)
+        monkeypatch.setattr(pipeline, "laws_enabled", lambda: False)

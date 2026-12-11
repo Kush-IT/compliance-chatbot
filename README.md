@@ -114,6 +114,30 @@ For page development with live reload, run the API as above and `npm run dev` in
 .\.venv\Scripts\python scripts\export_feedback.py
 ```
 
+## Laws and rules (Sprint 4)
+
+```powershell
+.\.venv\Scripts\python -m app.laws.index        # extract (OCR where needed), split by section, save data/laws/chunks.jsonl
+.\.venv\Scripts\python scripts\eval_retrieval.py  # recall on knowledge-file and law questions (~15 min, no answers)
+```
+
+- `app/laws/catalog.py` lists every PDF in the dataset with its title, area, regime (e.g. Income-tax Act 1961 vs
+  2025), as-of date and whether it is searched. 34 of 40 are searched; left out: superseded CGST Act (Aug 2021),
+  IGST *Bill*, scanned ESI Act (text copy used), the older SS Code copy, and `Code on Social Security, 2020.pdf`,
+  which actually contains the Industrial Relations Code.
+- Text with PyMuPDF; pages with no text layer are OCR'd with Tesseract. Acts and Rules are split by section/rule
+  (contents pages and amendment footnotes skipped, Hindi lines of bilingual Gazettes dropped): ~11,900 chunks,
+  each tagged with law, chapter, section, regime, as-of date and PDF page.
+- Search: BM25 over all chunks + section-heading match (+ any section the question names, e.g. "section 16 of the
+  CGST Act"), limited to the law or area the question is about, then a cross-encoder reranker
+  (FlashRank ms-marco-MiniLM-L-12-v2, ~22 MB, CPU, ~3 s).
+- Answers: knowledge files, saved official pages and laws are scored together by the reranker; the reviewed
+  knowledge files and any law the question names get a 0.04 head start. The bge-m3 similarity gate (0.50) still
+  decides whether anything relevant was found.
+- Eval, 11 Dec 2026: knowledge-file questions 67/67 with the expected file in the top 3; law questions
+  (`eval/law_questions.jsonl`) recall@5 28/30 (93%).
+- `LAWS=0` switches law search off.
+
 ## Official websites: our own search index (no API key)
 
 The bot keeps a local copy of the open official sites and searches it together with the knowledge files
