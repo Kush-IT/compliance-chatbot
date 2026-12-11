@@ -1,1 +1,95 @@
-# compliance-chatbot
+# Compliance chatbot
+
+Offline chatbot for Indian compliance questions (GST, TDS/income tax, Companies Act, EPF/ESI, labour codes).
+Runs Llama 3.2 3B on Ollama and answers only from our dataset and official government documents, with citations.
+
+Design and plan: see the "Compliance chatbot: system design" and "agile delivery plan" docs.
+
+## Setup (Windows, Python 3.11)
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\pip install -r requirements.txt
+```
+
+Ollama must be running with `llama3.2:3b` pulled.
+
+## Run
+
+```powershell
+.\.venv\Scripts\uvicorn app.api:app --port 8000
+```
+
+Then open http://127.0.0.1:8000/health
+
+## Test
+
+```powershell
+.\.venv\Scripts\pytest -q
+```
+
+## Measure model speed
+
+```powershell
+.\.venv\Scripts\python scripts\benchmark_llm.py
+```
+
+Close heavy apps first: the model needs about 3 GB of free RAM.
+
+## Settings (environment variables)
+
+| Variable | Default |
+| --- | --- |
+| `OLLAMA_URL` | `http://127.0.0.1:11434` |
+| `LLM_MODEL` | `llama3.2:3b` |
+| `EMBED_MODEL` | `nomic-embed-text` |
+| `DATASET_DIR` | `D:\compliance-dataset` (read-only source data) |
+| `NUM_CTX` | `4096` |
+
+## Register answers (Sprint 1)
+
+Load the compliance register into the facts store (SQLite at `data\facts.db` by default):
+
+```powershell
+.\.venv\Scripts\python -m app.facts.importer "D:\Downloads\Compliance requirements register - final.xlsx"
+```
+
+Ask questions in the terminal:
+
+```powershell
+.\.venv\Scripts\python -m app.cli
+```
+
+Or call the API: `POST /ask` with `{"question": "When is GSTR-3B due?"}`.
+After re-importing a changed register, call `POST /reload` (or restart the server).
+
+### Use PostgreSQL instead of SQLite
+
+1. Create the database and user (psql asks for the new password):
+   `& "C:\Program Files\PostgreSQL\16\bin\psql.exe" -U postgres -f scripts\setup_postgres.sql`
+2. Set `DATABASE_URL` for your Windows user:
+   `[Environment]::SetEnvironmentVariable('DATABASE_URL', 'postgresql+psycopg://compliance_app:<password>@localhost/compliance', 'User')`
+3. Open a new terminal and run the importer again.
+
+## Answers from the knowledge files (Sprint 2)
+
+Questions about due dates and penalties for a known form are answered from the register.
+Everything else is answered from the 10 knowledge files: hybrid search (BM25 + bge-m3 vectors, merged
+by RRF) picks the top 3 passages, and Llama 3.2 3B answers only from them, with [n] citations.
+It says "not found" instead of guessing when no passage is similar enough, when the model replies
+NOT_FOUND, or when the answer has no citation or contains a number that is not in the passages.
+
+Build the index (re-run after the knowledge files change):
+
+```powershell
+.\.venv\Scripts\python -m app.rag.index
+```
+
+Score it on the 73 Q&A pairs:
+
+```powershell
+.\.venv\Scripts\python scripts\eval_qa.py
+.\.venv\Scripts\python scripts\eval_qa.py --generate --limit 10
+```
+
+Document answers take about a minute on this laptop; close heavy apps so about 4 GB of RAM is free.
