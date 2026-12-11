@@ -83,8 +83,15 @@ def main() -> None:
         logfile.write(line + "\n")
         logfile.flush()
 
-    run(args.sites.split(",") if args.sites else list(SITES), log)
-    STAMP.write_text(date.today().isoformat(), encoding="utf-8")
+    out = run(args.sites.split(",") if args.sites else list(SITES), log)
+    if reached_internet(out["stats"]):
+        STAMP.write_text(date.today().isoformat(), encoding="utf-8")
+    else:  # laptop offline (e.g. Wi-Fi not up yet): try again at the next trigger today
+        log("No site could be reached; today's update will be retried")
+
+
+def reached_internet(stats: list[dict]) -> bool:
+    return any(s.get("pages", 0) > 0 for s in stats)
 
 
 if __name__ == "__main__":

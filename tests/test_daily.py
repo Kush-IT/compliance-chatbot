@@ -64,3 +64,8 @@ def test_daily_runs_once_a_day(tmp_path, monkeypatch, engine):
     with engine.connect() as conn:
         saved = conn.execute(select(site_updates)).fetchall()
     assert len(saved) == 1 and saved[0].due_date == "yes" and saved[0].status == "new"
+
+
+def test_offline_day_is_retried():
+    assert not daily.reached_internet([{"site": "cbic", "pages": 0, "skipped": "blocked"}, {"site": "epfo", "pages": 0}])
+    assert daily.reached_internet([{"site": "cbic", "pages": 0}, {"site": "epfo", "pages": 12}])
