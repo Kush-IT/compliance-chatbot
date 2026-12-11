@@ -1,13 +1,20 @@
-"""FastAPI app: /health, /ask (register first, then the knowledge files) and /reload."""
+"""FastAPI app: /health, /ask, /ask/stream, /feedback, /reload, and the chat page at /."""
+import json
 from functools import lru_cache
+from pathlib import Path
+from typing import Literal
 
 import httpx
 from fastapi import FastAPI
+from fastapi.responses import StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import insert
 from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.pipeline import ask as route_question
-from app.facts.db import get_engine, load_rows
+from app.pipeline import ask_stream
+from app.facts.db import feedback, get_engine, load_rows
 
 app = FastAPI(title="Compliance chatbot", version="0.1.0")
 
@@ -67,3 +74,48 @@ def ask(q: Question) -> dict:
     r = route_question(q.question, rows)
     return {"matched": r.source != "none", "answer": r.text, "source": r.source,
             "citations": r.citations, **r.detail}
+
+
+@app.post("/ask/stream")
+def ask_streaming(q: Question) -> StreamingResponse:
+    """Newline-delimited JSON events: status, draft (unchecked text), then one final checked answer."""
+    rows = list(register_rows())
+
+    def events():
+        try:
+            for event in ask_stream(q.question, rows):
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+        except httpx.HTTPError:
+            yield json.dumps({"type": "error", "text": "The local model (Ollama) is not reachable. Start Ollama and try again."}) + "\n"
+
+    return StreamingResponse(events(), media_type="application/x-ndjson")
+
+
+class Rating(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+    answer: str = Field(min_length=1, max_length=5000)
+    source: Literal["register", "documents", "none"]
+    sources: list[dict] = Field(default_factory=list)
+    rating: Literal[1, -1]
+    comment: str | None = Field(default=None, max_length=1000)
+
+
+@lru_cache(maxsize=1)
+def db_engine():
+    return get_engine(settings.database_url)
+
+
+@app.post("/feedback")
+def rate(r: Rating) -> dict:
+    with db_engine().begin() as conn:
+        new_id = conn.execute(insert(feedback).values(
+            question=r.question, answer=r.answer, source=r.source,
+            sources=json.dumps(r.sources, ensure_ascii=False), rating=r.rating, comment=r.comment,
+        )).inserted_primary_key[0]
+    return {"saved": True, "id": new_id}
+
+
+# The built chat page (web/dist). Mounted last so the API routes above take priority.
+WEB_DIST = Path(__file__).resolve().parents[1] / "web" / "dist"
+if WEB_DIST.is_dir():
+    app.mount("/", StaticFiles(directory=WEB_DIST, html=True), name="web")

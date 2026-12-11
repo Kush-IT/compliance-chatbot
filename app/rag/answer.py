@@ -8,7 +8,7 @@ Three guards against guessing:
 import re
 from dataclasses import dataclass, field
 
-from app.rag.ollama import chat
+from app.rag.ollama import chat, chat_stream
 from app.rag.retrieve import Hit, search
 
 MIN_SIMILARITY = 0.50
@@ -112,15 +112,17 @@ def add_missing_citation(answer: str, hits: list[Hit]) -> str:
 
 def source_list(hits: list[Hit], used: set[int] | None = None) -> list[dict]:
     return [{"n": n, "doc": h.chunk.meta.get("doc"), "title": h.chunk.meta.get("source"),
-             "link": h.chunk.meta.get("link"), "date": h.chunk.meta.get("date")}
+             "link": h.chunk.meta.get("link"), "date": h.chunk.meta.get("date"),
+             "as_of": h.chunk.meta.get("date")}
             for n, h in enumerate(hits, 1) if used is None or n in used]
 
 
-def answer(question: str, hits: list[Hit] | None = None, llm=chat) -> RagAnswer:
-    hits = hits if hits is not None else search(question)
-    if not hits or max(h.similarity for h in hits) < MIN_SIMILARITY:
-        return RagAnswer(False, NOT_FOUND_TEXT, reason="no similar passage")
-    reply = llm(SYSTEM, build_prompt(question, hits))
+def passes_gate(hits: list[Hit]) -> bool:
+    return bool(hits) and max(h.similarity for h in hits) >= MIN_SIMILARITY
+
+
+def finish(reply: str, hits: list[Hit]) -> RagAnswer:
+    """Turn the model's raw reply into a checked answer, or "not found"."""
     if "NOT_FOUND" in reply.upper().replace(" ", "_"):
         return RagAnswer(False, NOT_FOUND_TEXT, source_list(hits), reason="model said not found")
     reply = add_missing_citation(reply, hits)
@@ -129,6 +131,27 @@ def answer(question: str, hits: list[Hit] | None = None, llm=chat) -> RagAnswer:
         return RagAnswer(False, NOT_FOUND_TEXT, source_list(hits), reason=f"failed grounding check: {why}")
     used = {int(n) for n in CITE_RE.findall(reply)}
     return RagAnswer(True, reply, source_list(hits, used))
+
+
+def answer(question: str, hits: list[Hit] | None = None, llm=chat) -> RagAnswer:
+    hits = hits if hits is not None else search(question)
+    if not passes_gate(hits):
+        return RagAnswer(False, NOT_FOUND_TEXT, reason="no similar passage")
+    return finish(llm(SYSTEM, build_prompt(question, hits)), hits)
+
+
+def answer_stream(question: str, hits: list[Hit] | None = None, llm_stream=chat_stream):
+    """Events: {"type": "draft", "text"} while the model writes, then {"type": "checked", "answer": RagAnswer}.
+    The draft is unchecked; only the checked answer may be shown as the final answer."""
+    hits = hits if hits is not None else search(question)
+    if not passes_gate(hits):
+        yield {"type": "checked", "answer": RagAnswer(False, NOT_FOUND_TEXT, reason="no similar passage")}
+        return
+    parts = []
+    for piece in llm_stream(SYSTEM, build_prompt(question, hits)):
+        parts.append(piece)
+        yield {"type": "draft", "text": piece}
+    yield {"type": "checked", "answer": finish("".join(parts).strip(), hits)}
 
 
 def render(a: RagAnswer) -> str:

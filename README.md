@@ -93,3 +93,23 @@ Score it on the 73 Q&A pairs:
 ```
 
 Document answers take about a minute on this laptop; close heavy apps so about 4 GB of RAM is free.
+
+## Chat page (Sprint 3)
+
+A React + TypeScript page in `web/`, served by FastAPI at http://127.0.0.1:8000 once built:
+
+```powershell
+cd web; npm install; npm run build; cd ..
+.\.venv\Scripts\uvicorn app.api:app --port 8000
+```
+
+For page development with live reload, run the API as above and `npm run dev` in `web/` (http://localhost:5173).
+
+- `POST /ask/stream` streams newline-delimited JSON: `status`, `draft` (unchecked text while the model writes),
+  then one `final` event with the checked answer, sources and as-of dates. The page shows the draft in grey
+  and replaces it with the final answer.
+- Users rate each answer; ratings are stored in the `feedback` table. Export them for the expert:
+
+```powershell
+.\.venv\Scripts\python scripts\export_feedback.py
+```

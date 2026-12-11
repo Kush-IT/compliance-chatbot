@@ -37,3 +37,44 @@ def ask(question: str, rows: list[dict], rag_answer=rag.answer) -> Reply:
         return Reply("register", "Not in the knowledge files; closest register entry:\n" + reg.text,
                      reg.citations, {"row_id": reg.row_id, "rag_reason": doc.reason})
     return Reply("none", doc.text, [], {"rag_reason": doc.reason})
+
+
+def _register_sources(reg, rows: list[dict]) -> list[dict]:
+    row = next((r for r in rows if r["id"] == reg.row_id), None)
+    if not row:
+        return []
+    until = row.get("valid_until")
+    as_of = "; ".join(x for x in (
+        f"in force: {row['effective_from']}" if row.get("effective_from") else "",
+        f"valid until: {until}" if until and until.lower() != "until changed" else "",
+    ) if x)
+    return [{"n": 1, "title": f"Compliance register #{row['id']}" + (f", {row['law_section']}" if row.get("law_section") else ""),
+             "link": row.get("official_link"), "as_of": as_of or None}]
+
+
+def _final(source: str, text: str, sources: list[dict], **extra) -> dict:
+    return {"type": "final", "source": source, "answer": text, "sources": sources, **extra}
+
+
+def ask_stream(question: str, rows: list[dict], rag_stream=rag.answer_stream):
+    """Same routing as ask(), as a stream of JSON-ready events for the chat page:
+    status -> (draft pieces, documents only) -> final. Only the final event is a checked answer."""
+    yield {"type": "status", "text": "Checking the compliance register"}
+    reg = answer_question(question, rows) if rows else None
+    if reg and register_is_enough(question, reg):
+        yield _final("register", reg.text, _register_sources(reg, rows), row_id=reg.row_id)
+        return
+    yield {"type": "status", "text": "Searching the documents (about a minute on this laptop)"}
+    doc = None
+    for event in rag_stream(question):
+        if event["type"] == "draft":
+            yield event
+        else:
+            doc = event["answer"]
+    if doc.found:
+        yield _final("documents", doc.text, doc.sources)
+    elif reg and reg.matched:
+        yield _final("register", "Not in the knowledge files; closest register entry:\n" + reg.text,
+                     _register_sources(reg, rows), row_id=reg.row_id, reason=doc.reason)
+    else:
+        yield _final("none", doc.text, [], reason=doc.reason)

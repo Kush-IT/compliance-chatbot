@@ -1,5 +1,5 @@
 """Facts store: one row per register obligation (SQLite or PostgreSQL via SQLAlchemy)."""
-from sqlalchemy import Column, Date, Integer, MetaData, String, Table, Text, create_engine, select
+from sqlalchemy import Column, Date, DateTime, Integer, MetaData, String, Table, Text, create_engine, func, select
 from sqlalchemy.engine import Engine
 
 metadata = MetaData()
@@ -27,6 +27,21 @@ obligations = Table(
     Column("source", Text),
     Column("relief_ends_on", Date),    # parsed from "Relief ends 31 Dec 2026"
     Column("valid_until_date", Date),  # parsed from "31 Mar 2026 (deductions)" etc.
+)
+
+# Answer ratings from users (S3-3), exported for the expert with scripts/export_feedback.py.
+feedback = Table(
+    "feedback",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("created_at", DateTime, server_default=func.now()),
+    Column("question", Text, nullable=False),
+    Column("answer", Text, nullable=False),
+    Column("source", String(20)),     # register, documents or none
+    Column("sources", Text),          # JSON list of cited sources
+    Column("rating", Integer, nullable=False),  # 1 = helpful, -1 = not helpful
+    Column("comment", Text),
+    Column("reviewed", String(20), server_default="new"),  # for the expert: new / correct / wrong
 )
 
 

@@ -51,3 +51,24 @@ def test_reload_rereads_register(monkeypatch, rows):
     assert client.post("/reload").json() == {"rows": len(rows)}
     assert len(calls) == 2
     api.register_rows.cache_clear()
+
+
+def test_ask_stream_endpoint(monkeypatch, rows):
+    import json
+    monkeypatch.setattr(api, "register_rows", lambda: tuple(rows))
+    r = client.post("/ask/stream", json={"question": "When is GSTR-3B due?"})
+    events = [json.loads(line) for line in r.text.splitlines() if line]
+    assert events[0]["type"] == "status" and events[-1]["type"] == "final"
+
+
+def test_feedback_is_saved(monkeypatch, engine):
+    from sqlalchemy import select
+    from app.facts.db import feedback
+    monkeypatch.setattr(api, "db_engine", lambda: engine)
+    body = {"question": "q?", "answer": "a", "source": "documents", "sources": [{"title": "T"}], "rating": -1,
+            "comment": "wrong date"}
+    assert client.post("/feedback", json=body).json()["saved"]
+    with engine.connect() as conn:
+        row = conn.execute(select(feedback)).one()._mapping
+    assert row["rating"] == -1 and row["comment"] == "wrong date" and row["reviewed"] == "new"
+    assert client.post("/feedback", json={**body, "rating": 5}).status_code == 422

@@ -6,3 +6,5 @@ data/
 logs/
 .env
 node_modules/
+web/dist/
+.claude/
