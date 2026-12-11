@@ -83,15 +83,26 @@ def ranked_pool(question: str, regime: str | None = None) -> list:
 def document_hits(question: str, k: int = 3, embed_fn=None, regime: str | None = None):
     """The k passages the model will see. Passages picked by the reranker get their bge-m3 similarity too,
     so the same "is anything relevant at all" gate applies to every source."""
+    from app.speed import trim_hit
+
     hits = ranked_pool(question, regime)[:k]
-    missing = [h for h in hits if not h.similarity]
-    if missing:
+    # The gate needs only one passage at MIN_SIMILARITY: embed the others one by one, best first, and stop early.
+    if not any(h.similarity >= rag.MIN_SIMILARITY for h in hits):
         from app.rag.ollama import embed
 
-        vectors = (embed_fn or embed)([question] + [h.chunk.text for h in missing])
-        for h, v in zip(missing, vectors[1:]):
-            h.similarity = sum(a * b for a, b in zip(vectors[0], v))
-    return hits
+        embed_fn = embed_fn or embed
+        q_vec = None
+        for h in hits:
+            if h.similarity:
+                continue
+            if q_vec is None:
+                q_vec, vec = embed_fn([question, h.chunk.text])
+            else:
+                [vec] = embed_fn([h.chunk.text])
+            h.similarity = sum(a * b for a, b in zip(q_vec, vec))
+            if h.similarity >= rag.MIN_SIMILARITY:
+                break
+    return [trim_hit(question, h) for h in hits]
 
 
 def official_hits(question: str):
@@ -207,6 +218,16 @@ def ask_stream(question: str, rows: list[dict], rag_stream=None, web=None, on_we
     Only the final event is a checked answer. Its source is register, documents, web, clarify or none."""
     from app import flow
 
+    from app import speed
+
+    use_cache = rag_stream is None and web is None  # tests and callers with their own sources skip it
+    if use_cache and (saved := speed.cached(question)):
+        yield {"type": "status", "text": "Asked before today: showing the checked answer"}
+        yield {**saved, "cached": True}
+        return
     deps = {"rag_stream": rag_stream, "web": web or (web_stream if live_search_enabled() else None),
             "on_web_answer": on_web_answer}
-    yield from flow.run(question, rows, deps)
+    for event in flow.run(question, rows, deps):
+        if use_cache and event and event.get("type") == "final":
+            speed.remember(question, event)
+        yield event

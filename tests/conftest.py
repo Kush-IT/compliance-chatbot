@@ -79,7 +79,12 @@ def imported(engine, register_xlsx):
 @pytest.fixture(autouse=True)
 def no_live_web(monkeypatch, request):
     """Tests never touch the crawled pages, Brave or Ollama unless a test asks for it."""
-    from app import pipeline
+    from app import pipeline, speed
+
+    speed.forget_all()  # no saved answers from another test
+    from app import api
+    log_dir = request.getfixturevalue("tmp_path") / "logs"
+    monkeypatch.setattr(api, "log_question", lambda *a, **k: speed.log_question(*a, **k, folder=log_dir))
 
     if "real_web_switch" not in request.keywords:
         monkeypatch.setattr(pipeline, "web_enabled", lambda: False)

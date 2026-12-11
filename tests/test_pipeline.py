@@ -88,8 +88,13 @@ def test_ranked_pool_reranks_all_sources_with_knowledge_head_start(monkeypatch):
     docs = [h.chunk.meta["doc"] for h in pipeline.ranked_pool("q")]
     # 0.95 > 0.90+0.04 > 0.80 > 0.50+0.04
     assert docs == ["https://tutorial.gst.gov.in/GSTR_1.htm", "gst_gstr-1.md", "CGST Act s.37", "gst_gstr-3b.md"]
-    hits = pipeline.document_hits("q", embed_fn=lambda texts: [[1.0, 0.0]] + [[0.6, 0.8]] * (len(texts) - 1))
-    assert [round(h.similarity, 2) for h in hits] == [0.6, 0.71, 0.6]  # reranked passages get a similarity for the gate
+    calls = []
+    embed = lambda texts: calls.append(len(texts)) or [[1.0, 0.0]] * (len(texts) - 1) + [[0.6, 0.8]]
+    hits = pipeline.document_hits("q", embed_fn=embed)
+    assert calls == [] and [round(h.similarity, 2) for h in hits] == [0.0, 0.71, 0.0]  # 0.71 already passes the gate
+    kf[0].similarity = 0.3  # nothing passes yet: embed reranked passages best first, stop at the first that passes
+    hits = pipeline.document_hits("q", embed_fn=lambda texts: calls.append(len(texts)) or [[1.0, 0.0]] + [[0.6, 0.8]] * (len(texts) - 1))
+    assert calls == [2] and [round(h.similarity, 2) for h in hits] == [0.6, 0.3, 0.0]
 
 
 def test_answer_citing_official_page_is_labelled_web(rows):

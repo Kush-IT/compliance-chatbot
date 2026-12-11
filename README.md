@@ -42,9 +42,12 @@ Close heavy apps first: the model needs about 3 GB of free RAM.
 | --- | --- |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` |
 | `LLM_MODEL` | `llama3.2:3b` |
-| `EMBED_MODEL` | `nomic-embed-text` |
+| `EMBED_MODEL` | `bge-m3` |
 | `DATASET_DIR` | `D:\compliance-dataset` (read-only source data) |
 | `NUM_CTX` | `4096` |
+| `WARMUP` | `1` (load indexes and models when the server starts; `0` = off) |
+| `BACKUP_DIR` | `D:\compliance-bot\backups` (better: another drive or a USB disk) |
+| `BACKUP_KEEP` | `14` (newest backups kept) |
 
 ## Register answers (Sprint 1)
 
@@ -204,6 +207,52 @@ An answer that cites an official page is labelled "not yet reviewed by the exper
   decided this week, what is still waiting (oldest first), and user ratings. It is also on the review page.
 - The daily job is **not scheduled**. `scripts/schedule_daily.ps1` registers it (07:00, plus 10 minutes after logon)
   when you decide to.
+
+## Speed, privacy, backups and acceptance (Sprint 7)
+
+**Speed (target: within 30 s).** Measured on this laptop, 11 Dec 2026, with the models loaded: 8-23 s per answer
+(before: 20-70 s), and 0 s for a question asked again the same day.
+- The server loads the indexes, reranker and both models in the background when it starts (about 6 s).
+- Long passages (law sections up to 1,400 characters) are cut to the ~800 characters that match the question.
+  Reading the prompt is the slowest step, at 30-60 tokens a second.
+- The extra relevance check (bge-m3) stops at the first passage that passes it.
+- A question asked again the same day reuses the checked answer. Saved answers are cleared by `/reload` and by
+  every approve or reject on the review page.
+- Every answer's time goes to `data/logs/questions-<date>.jsonl`; the weekly report shows the median and the share
+  answered within 30 s.
+
+**Privacy.** Logs and stored text mask GSTIN, PAN, TAN, CIN, Aadhaar, UAN, phone numbers, e-mail addresses, IFSC
+codes and account numbers (`app/privacy.py`). The model also gets the masked question, because it never needs the
+identifiers. Form names, sections, notification numbers, years and amounts are kept. Check text stored before this
+sprint with `python scripts/mask_stored.py` (add `--apply` to mask it).
+
+**Backups.**
+
+```powershell
+.\.venv\Scripts\python -m app.backup                          # backup now
+.\.venv\Scripts\python -m app.backup list
+.\.venv\Scripts\python -m app.backup restore <folder>          # shows what it would do
+.\.venv\Scripts\python -m app.backup restore <folder> --yes    # current data is moved aside, not deleted
+```
+
+A backup holds every database table (JSON, plus a `pg_dump` file for PostgreSQL) and data/knowledge, register,
+site_index, manual, updates and logs. The search indexes and models are rebuilt instead. Each daily update run
+ends with a backup (`--no-backup` to skip). Nothing is scheduled until you register the task.
+
+**Acceptance test for the expert (S7-3).**
+
+```powershell
+.\.venv\Scripts\python scripts\acceptance.py              # all 73 Q&A pairs, about 15-40 minutes
+.\.venv\Scripts\python scripts\acceptance.py --ids 1,2,70 # try the workbook on a few
+```
+
+This writes `data/acceptance/acceptance-<date>.xlsx`:
+- **Sign-off:** how to judge, the release gates, and yellow cells for name, role, date and decision.
+- **Answers:** each question's expected answer next to the bot's answer, its sources and time, and a verdict
+  dropdown for the expert.
+- **Summary:** formulas for gate 1 (answer accuracy, at least 95%) and gate 2 (refusal accuracy, 100%), plus speed.
+
+Accept v1.0 only when both gates say PASS.
 
 ## Live fallback to official websites (optional, Brave key)
 

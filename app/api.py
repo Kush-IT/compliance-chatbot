@@ -1,5 +1,6 @@
 """FastAPI app: /health, /ask, /ask/stream, /feedback, /reload, /review/*, and the chat page at /."""
 import json
+import time
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -15,8 +16,23 @@ from app.config import settings
 from app.pipeline import ask as route_question
 from app.pipeline import ask_stream
 from app.facts.db import feedback, get_engine, load_rows, web_review
+from app.privacy import install_log_masking, mask
+from app.speed import log_question
 
-app = FastAPI(title="Compliance chatbot", version="0.1.0")
+app = FastAPI(title="Compliance chatbot", version="1.0.0")
+
+
+@app.on_event("startup")
+def warm_up_in_background() -> None:
+    """S7-1: load indexes and models while the page opens, so the first question is not slow. WARMUP=0 turns it off."""
+    import os
+    import threading
+
+    install_log_masking()
+    if os.getenv("WARMUP", "1") != "0":
+        from app.speed import warm_up
+
+        threading.Thread(target=warm_up, daemon=True).start()
 
 
 def ollama_status() -> dict:
@@ -62,8 +78,11 @@ def reload_register() -> dict:
     """Re-read the register: import a new register file, then call this instead of restarting."""
     from app.web.site_index import get_site_index
 
+    from app.speed import forget_all
+
     register_rows.cache_clear()
     get_site_index.cache_clear()
+    forget_all()  # saved answers may be out of date
     return {"rows": len(register_rows()), "official_pages": get_site_index().pages}
 
 
@@ -74,7 +93,9 @@ class Question(BaseModel):
 @app.post("/ask")
 def ask(q: Question) -> dict:
     rows = list(register_rows())
+    started = time.time()
     r = route_question(q.question, rows, on_web_answer=save_for_review)
+    log_question(q.question, r.source, time.time() - started)
     return {"matched": r.source != "none", "answer": r.text, "source": r.source,
             "citations": r.citations, **r.detail}
 
@@ -83,7 +104,7 @@ def save_for_review(question: str, live) -> None:
     """Queue a live-website answer for the expert (see scripts/export_feedback.py)."""
     with db_engine().begin() as conn:
         conn.execute(insert(web_review).values(
-            question=question, answer=live.text,
+            question=mask(question), answer=live.text,
             sources=json.dumps(live.sources, ensure_ascii=False),
             passages=json.dumps(live.passages, ensure_ascii=False),
         ))
@@ -95,8 +116,11 @@ def ask_streaming(q: Question) -> StreamingResponse:
     rows = list(register_rows())
 
     def events():
+        started = time.time()
         try:
             for event in ask_stream(q.question, rows, on_web_answer=save_for_review):
+                if event.get("type") == "final":
+                    log_question(q.question, event["source"], time.time() - started, cached=bool(event.get("cached")))
                 yield json.dumps(event, ensure_ascii=False) + "\n"
         except httpx.HTTPError:
             yield json.dumps({"type": "error", "text": "The local model (Ollama) is not reachable. Start Ollama and try again."}) + "\n"
@@ -122,8 +146,8 @@ def db_engine():
 def rate(r: Rating) -> dict:
     with db_engine().begin() as conn:
         new_id = conn.execute(insert(feedback).values(
-            question=r.question, answer=r.answer, source=r.source,
-            sources=json.dumps(r.sources, ensure_ascii=False), rating=r.rating, comment=r.comment,
+            question=mask(r.question), answer=r.answer, source=r.source,
+            sources=json.dumps(r.sources, ensure_ascii=False), rating=r.rating, comment=mask(r.comment),
         )).inserted_primary_key[0]
     return {"saved": True, "id": new_id}
 
@@ -167,6 +191,9 @@ def decide_updates(d: Decision) -> dict:
 
     out = (review.approve if d.action == "approve" else review.reject)(db_engine(), d.ids, d.note)
     get_site_index.cache_clear()  # approved pages are searchable from the next question
+    from app.speed import forget_all
+
+    forget_all()
     return out
 
 

@@ -82,6 +82,13 @@ def build(engine: Engine, today: date | None = None, store: Path = STORE, quaran
                    + (f"; may affect register {u['register_rows']}" if u["register_rows"] else ""))
     out.append("")
 
+    from app.speed import speed_summary
+
+    sp = speed_summary(reports.parent / "logs", week)
+    out += ["## Answer speed (target: within 30 s)",
+            f"- {sp['count']} answers; median {sp['median']} s, 90% within {sp['p90']} s; {sp['within_30s']}% within 30 s"
+            if sp else "- No questions logged this week", ""]
+
     web = _all(engine, web_review)
     rated = [f for f in _all(engine, feedback) if this_week(_day(f["created_at"]))]
     out += ["## Answers and ratings",

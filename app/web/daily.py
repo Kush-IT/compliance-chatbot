@@ -68,6 +68,7 @@ def run(sites: list[str], log) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--no-backup", action="store_true", help="skip the backup made at the end of each run")
     ap.add_argument("--sites", help="comma-separated, default all: " + ",".join(SITES))
     args = ap.parse_args()
     if already_ran_today() and not args.force:
@@ -83,6 +84,13 @@ def main() -> None:
         logfile.flush()
 
     out = run(args.sites.split(",") if args.sites else list(SITES), log)
+    if not args.no_backup:
+        from app.backup import make_backup
+
+        try:
+            make_backup(log=log)
+        except Exception as exc:  # a failed backup must not hide the update results
+            log(f"Backup failed: {type(exc).__name__}: {exc}")
     if reached_internet(out["stats"]):
         STAMP.write_text(date.today().isoformat(), encoding="utf-8")
     else:  # laptop offline (e.g. Wi-Fi not up yet): try again at the next trigger today
