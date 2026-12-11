@@ -1,10 +1,10 @@
-"""Load the fine-tuned GGUF from the Colab notebook into Ollama as "compliance-llama3b".
+"""Load the fine-tuned GGUF from the Colab notebook into Ollama as "compliance-qwen7b".
 
-Put compliance-llama3b.Q4_K_M.gguf (from your Drive folder compliance-finetune) in data/finetune/, then:
-    python scripts/import_finetuned.py [--gguf PATH] [--name compliance-llama3b] [--base llama3.2:3b]
+Put compliance-qwen7b.Q4_K_M.gguf (from your Drive folder compliance-finetune) in data/finetune/, then:
+    python scripts/import_finetuned.py [--gguf PATH] [--name compliance-qwen7b] [--base qwen2.5:7b]
 
 The chat template and stop words are copied from the base model in Ollama, so the bot's prompts look exactly as they
-did for llama3.2:3b; only the weights change. The bot keeps using llama3.2:3b until you set LLM_MODEL.
+did for qwen2.5:7b; only the weights change. The bot keeps using llama3.2:3b until you set LLM_MODEL.
 """
 import argparse
 import re
@@ -13,14 +13,14 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-DEFAULT_GGUF = REPO / "data" / "finetune" / "compliance-llama3b.Q4_K_M.gguf"
+DEFAULT_GGUF = REPO / "data" / "finetune" / "compliance-qwen7b.Q4_K_M.gguf"
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--gguf", type=Path, default=DEFAULT_GGUF)
-    ap.add_argument("--name", default="compliance-llama3b")
-    ap.add_argument("--base", default="llama3.2:3b", help="Ollama model whose template and stop words to reuse")
+    ap.add_argument("--name", default="compliance-qwen7b")
+    ap.add_argument("--base", default="qwen2.5:7b", help="Ollama model whose template and stop words to reuse")
     args = ap.parse_args()
     if not args.gguf.exists():
         sys.exit(f"Not found: {args.gguf}\nDownload it from Drive (compliance-finetune) into {args.gguf.parent}.")

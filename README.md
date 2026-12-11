@@ -257,7 +257,7 @@ Accept v1.0 only when both gates say PASS.
 ## Fine-tuning the model on Google Colab (optional)
 
 The bot runs Llama 3.2 3B because it answers in about 30 s on this PC. Qwen2.5 7B gave better answers in a test of
-18 questions, but took about twice as long. Fine-tuning teaches the 3B model to answer like a bigger teacher model
+18 questions, but took about twice as long. We fine-tune Qwen2.5 7B to answer like a bigger teacher model
 (Qwen2.5 14B), using passages from our own documents. Facts still come from the documents at answer time; training
 only teaches the way to answer: pick the right source, cite it, copy numbers exactly, say NOT_FOUND when no source answers.
 
@@ -266,9 +266,9 @@ only teaches the way to answer: pick the right source, cite it, copy numbers exa
    `python scripts/make_train_bundle.py` -> `data/finetune/finetune_bundle.zip`
 2. Open `notebooks/finetune_colab.ipynb` in Google Colab (File -> Upload notebook), pick a **T4 GPU** runtime,
    run the cells in order and upload the zip when asked. Work is saved to Drive folder `compliance-finetune`.
-3. Download `compliance-llama3b.Q4_K_M.gguf` from that folder into `data/finetune/`, then
-   `python scripts/import_finetuned.py` -> Ollama model `compliance-llama3b`.
-4. Compare it before switching: run the acceptance questions with `LLM_MODEL=compliance-llama3b`.
+3. Download `compliance-qwen7b.Q4_K_M.gguf` from that folder into `data/finetune/`, then
+   `python scripts/import_finetuned.py` -> Ollama model `compliance-qwen7b`.
+4. Compare it before switching: run the acceptance questions with `LLM_MODEL=compliance-qwen7b`. Fine-tuning does not make 7B faster (about 65 s an answer on this PC)..
 
 The 73 acceptance questions go into the bundle only so the notebook can drop look-alike training questions: they are
 the test and are never trained on. The bundle holds our document passages; uploading it puts them in your Google Drive.
