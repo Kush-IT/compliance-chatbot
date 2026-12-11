@@ -3,7 +3,15 @@ export type Source = { n: number; title?: string | null; link?: string | null; a
 export type StreamEvent =
   | { type: 'status'; text: string }
   | { type: 'draft'; text: string }
-  | { type: 'final'; source: 'register' | 'documents' | 'none'; answer: string; sources: Source[]; reason?: string }
+  | { type: 'draft_reset' }
+  | {
+      type: 'final'
+      source: 'register' | 'documents' | 'web' | 'none'
+      answer: string
+      sources: Source[]
+      reason?: string
+      note?: string
+    }
   | { type: 'error'; text: string }
 
 /** POST /ask/stream and call onEvent for each newline-delimited JSON event. */

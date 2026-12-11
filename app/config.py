@@ -24,5 +24,9 @@ class Settings:
     chroma_dir: Path = field(default_factory=lambda: Path(os.getenv("CHROMA_DIR", str(REPO_DIR / "data" / "chroma"))))
     top_k: int = field(default_factory=lambda: int(os.getenv("TOP_K", "3")))
 
+    # Live fallback to official government websites (Brave Search API). Off when no key is set.
+    brave_api_key: str = field(default_factory=lambda: os.getenv("BRAVE_API_KEY", ""))
+    web_fallback: bool = field(default_factory=lambda: os.getenv("WEB_FALLBACK", "1") == "1")
+
 
 settings = Settings()

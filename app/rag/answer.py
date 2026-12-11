@@ -32,6 +32,7 @@ class RagAnswer:
     text: str
     sources: list[dict] = field(default_factory=list)
     reason: str = ""
+    passages: list[dict] = field(default_factory=list)  # the cited text, kept for expert review
 
 
 def build_prompt(question: str, hits: list[Hit]) -> str:
@@ -130,7 +131,9 @@ def finish(reply: str, hits: list[Hit]) -> RagAnswer:
     if not ok:
         return RagAnswer(False, NOT_FOUND_TEXT, source_list(hits), reason=f"failed grounding check: {why}")
     used = {int(n) for n in CITE_RE.findall(reply)}
-    return RagAnswer(True, reply, source_list(hits, used))
+    cited = [{"n": n, "link": h.chunk.meta.get("link"), "text": h.chunk.text}
+             for n, h in enumerate(hits, 1) if n in used]
+    return RagAnswer(True, reply, source_list(hits, used), passages=cited)
 
 
 def answer(question: str, hits: list[Hit] | None = None, llm=chat) -> RagAnswer:

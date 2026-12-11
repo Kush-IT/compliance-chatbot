@@ -44,6 +44,19 @@ feedback = Table(
     Column("reviewed", String(20), server_default="new"),  # for the expert: new / correct / wrong
 )
 
+# Answers taken live from official websites, waiting for the expert. Approved pages go into the knowledge files.
+web_review = Table(
+    "web_review",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("created_at", DateTime, server_default=func.now()),
+    Column("question", Text, nullable=False),
+    Column("answer", Text, nullable=False),
+    Column("sources", Text),          # JSON: cited pages with link and fetch date
+    Column("passages", Text),         # JSON: the exact text the answer was built from
+    Column("status", String(20), server_default="new"),  # new / approved / rejected
+)
+
 
 def get_engine(url: str) -> Engine:
     engine = create_engine(url, future=True)

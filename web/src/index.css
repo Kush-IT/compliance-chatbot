@@ -8,6 +8,7 @@
   --register: #0f7b53;
   --documents: #1f5fbf;
   --none: #8a5a00;
+  --web: #8a4fbf;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -38,6 +39,8 @@ main { flex: 1; padding: 1rem 0 8rem; }
 .badge.register { color: var(--register); }
 .badge.documents { color: var(--documents); }
 .badge.none { color: var(--none); }
+.badge.web { color: var(--web); }
+.web-note { margin: 0.4rem 0 0; padding: 0.4rem 0.6rem; border-radius: 8px; background: #f4ecfb; color: #5c2f86; font-size: 0.85rem; }
 .secs { color: var(--muted); font-weight: 400; text-transform: none; }
 .answer-text { white-space: pre-line; margin: 0.4rem 0 0.6rem; }
 .cite { display: inline-block; font-size: 0.7rem; min-width: 1.2rem; text-align: center; margin: 0 0.1rem; padding: 0 0.3rem; border-radius: 6px; background: #e8effa; text-decoration: none; vertical-align: super; }

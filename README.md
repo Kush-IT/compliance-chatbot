@@ -113,3 +113,21 @@ For page development with live reload, run the API as above and `npm run dev` in
 ```powershell
 .\.venv\Scripts\python scripts\export_feedback.py
 ```
+
+## Live fallback to official websites
+
+When neither the register nor the knowledge files answer a question, the bot searches official government
+websites only (Brave Search API, limited to an allowlist in `app/web/official.py`: CBIC, GST portal,
+Income Tax, MCA, EPFO, ESIC, Labour, e-Gazette, India Code, PIB). It reads up to 3 pages, picks the best
+passages, and answers with the same citation and number checks. Such answers are labelled
+"Live from an official government website; not yet reviewed by the expert" and queued in the `web_review`
+table; `scripts\export_feedback.py` puts them on a second sheet for the expert.
+
+Turn it on by saving a Brave Search API key for your Windows user (then restart the server):
+
+```powershell
+[Environment]::SetEnvironmentVariable('BRAVE_API_KEY', 'YOUR_KEY', 'User')
+```
+
+Set `WEB_FALLBACK=0` to stay fully offline. Note: with the fallback on, the question text is sent to Brave.
+Some sites (MCA) block automated requests; those pages are skipped.

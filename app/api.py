@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from app.config import settings
 from app.pipeline import ask as route_question
 from app.pipeline import ask_stream
-from app.facts.db import feedback, get_engine, load_rows
+from app.facts.db import feedback, get_engine, load_rows, web_review
 
 app = FastAPI(title="Compliance chatbot", version="0.1.0")
 
@@ -71,9 +71,19 @@ class Question(BaseModel):
 @app.post("/ask")
 def ask(q: Question) -> dict:
     rows = list(register_rows())
-    r = route_question(q.question, rows)
+    r = route_question(q.question, rows, on_web_answer=save_for_review)
     return {"matched": r.source != "none", "answer": r.text, "source": r.source,
             "citations": r.citations, **r.detail}
+
+
+def save_for_review(question: str, live) -> None:
+    """Queue a live-website answer for the expert (see scripts/export_feedback.py)."""
+    with db_engine().begin() as conn:
+        conn.execute(insert(web_review).values(
+            question=question, answer=live.text,
+            sources=json.dumps(live.sources, ensure_ascii=False),
+            passages=json.dumps(live.passages, ensure_ascii=False),
+        ))
 
 
 @app.post("/ask/stream")
@@ -83,7 +93,7 @@ def ask_streaming(q: Question) -> StreamingResponse:
 
     def events():
         try:
-            for event in ask_stream(q.question, rows):
+            for event in ask_stream(q.question, rows, on_web_answer=save_for_review):
                 yield json.dumps(event, ensure_ascii=False) + "\n"
         except httpx.HTTPError:
             yield json.dumps({"type": "error", "text": "The local model (Ollama) is not reachable. Start Ollama and try again."}) + "\n"
@@ -94,7 +104,7 @@ def ask_streaming(q: Question) -> StreamingResponse:
 class Rating(BaseModel):
     question: str = Field(min_length=1, max_length=500)
     answer: str = Field(min_length=1, max_length=5000)
-    source: Literal["register", "documents", "none"]
+    source: Literal["register", "documents", "web", "none"]
     sources: list[dict] = Field(default_factory=list)
     rating: Literal[1, -1]
     comment: str | None = Field(default=None, max_length=1000)

@@ -20,7 +20,12 @@ const EXAMPLES = [
   'What are the ESI contribution rates?',
 ]
 
-const SOURCE_LABEL = { register: 'Compliance register', documents: 'Official documents', none: 'Not found' }
+const SOURCE_LABEL = {
+  register: 'Compliance register',
+  documents: 'Official documents',
+  web: 'Official website (live, not reviewed)',
+  none: 'Not found',
+}
 
 /** Show text with [n] citation markers as small links to the matching source. */
 function AnswerText({ text, sources, turnId }: { text: string; sources: Source[]; turnId: number }) {
@@ -123,6 +128,7 @@ function TurnView({ turn, onRated, now }: { turn: Turn; onRated: (r: 1 | -1) => 
             </div>
             <AnswerText text={turn.final.answer} sources={turn.final.sources} turnId={turn.id} />
             <Sources sources={turn.final.sources} turnId={turn.id} />
+            {turn.final.note && <p className="web-note">{turn.final.note}</p>}
             {turn.final.source !== 'none' && (
               <p className="disclaimer">Draft dataset, not legal advice. Check the source before relying on it.</p>
             )}
@@ -183,6 +189,7 @@ export default function App() {
         (e) => {
           if (e.type === 'status') update(id, () => ({ status: e.text }))
           else if (e.type === 'draft') update(id, (t) => ({ draft: t.draft + e.text }))
+          else if (e.type === 'draft_reset') update(id, () => ({ draft: '' }))
           else if (e.type === 'final') update(id, (t) => ({ final: e, seconds: (Date.now() - t.started) / 1000 }))
           else if (e.type === 'error') update(id, () => ({ error: e.text }))
         },
