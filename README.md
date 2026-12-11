@@ -116,8 +116,9 @@ For page development with live reload, run the API as above and `npm run dev` in
 
 ## Official websites: our own search index (no API key)
 
-The bot keeps a local copy of the open official sites and searches it when the register and knowledge files
-have no answer. No API key or internet is needed at question time.
+The bot keeps a local copy of the open official sites and searches it together with the knowledge files
+(knowledge files get a +0.08 similarity preference; the best 3 passages from either go to the model).
+An answer that cites an official page is labelled "not yet reviewed by the expert" and queued for review. No API key or internet is needed at question time.
 
 ```powershell
 .\.venv\Scripts\python -m app.web.crawl            # all sites

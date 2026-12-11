@@ -57,3 +57,35 @@ def test_no_irrelevant_register_fallback(rows):
     # "GST" alone must not pull up an unrelated register row.
     r = pipeline.ask("What is the GST rate on mobile phones?", rows, rag_answer=_rag(False))
     assert r.source == "none"
+
+
+def _hit(doc, sim):
+    from app.rag.chunker import Chunk
+    from app.rag.retrieve import Hit
+    return Hit(Chunk(doc + "#0", doc, {"doc": doc, "source": doc, "link": doc, "date": "x"}), 0.0, sim, 0.0)
+
+
+def test_document_hits_mixes_saved_pages_with_preference(monkeypatch):
+    from app.rag import retrieve
+    from app.web import site_index
+    kf = [_hit("gst_gstr-1.md", 0.711), _hit("gst_gstr-3b.md", 0.659)]
+    web = [_hit("https://tutorial.gst.gov.in/GSTR_1.htm", 0.772), _hit("https://cbic-gst.gov.in/x.pdf", 0.70)]
+    monkeypatch.setattr(retrieve, "search", lambda q, k=None, index=None: kf)
+    monkeypatch.setattr(site_index, "get_site_index", lambda: type("I", (), {"search": lambda self, q, k=3: web})())
+    monkeypatch.setattr(pipeline, "web_enabled", lambda: True)
+    docs = [h.chunk.meta["doc"] for h in pipeline.document_hits("q")]
+    # 0.711+0.08 > 0.772 > 0.659+0.08 > 0.70: knowledge file first, the better official page still gets in
+    assert docs == ["gst_gstr-1.md", "https://tutorial.gst.gov.in/GSTR_1.htm", "gst_gstr-3b.md"]
+
+
+def test_answer_citing_official_page_is_labelled_web(rows):
+    from app.rag.answer import RagAnswer
+    saved = []
+    a = RagAnswer(True, "A taxpayer cannot file GSTR-1 before the end of the tax period [1].",
+                  [{"n": 1, "doc": "https://tutorial.gst.gov.in/GSTR_1.htm", "title": "GSTR 1",
+                    "link": "https://tutorial.gst.gov.in/GSTR_1.htm", "date": "fetched 2026-12-11"}])
+    r = pipeline.ask("Can I file GSTR-1 early?", rows, rag_answer=lambda q: a, on_web_answer=lambda q, x: saved.append(q))
+    assert r.source == "web" and saved == ["Can I file GSTR-1 early?"]
+    events = list(pipeline.ask_stream("Can I file GSTR-1 early?", rows,
+                                      rag_stream=lambda q: iter([{"type": "checked", "answer": a}])))
+    assert events[-1]["source"] == "web" and events[-1]["note"] == pipeline.WEB_LABEL

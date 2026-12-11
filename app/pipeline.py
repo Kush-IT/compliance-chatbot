@@ -23,16 +23,44 @@ def web_enabled() -> bool:
     return settings.web_fallback and (has_pages() or bool(settings.brave_api_key))
 
 
-def official_hits(question: str):
-    """Saved official pages first (no key, works offline); Brave live search only if that finds nothing."""
+def live_search_enabled() -> bool:
+    return settings.web_fallback and bool(settings.brave_api_key)
+
+
+KNOWLEDGE_BOOST = 0.08  # reviewed knowledge files win ties; at 0.08 all 67 eval answers keep their document in the top 3
+
+
+def is_web_source(src: dict) -> bool:
+    return str(src.get("doc") or "").startswith("https://")
+
+
+def document_hits(question: str, k: int = 3):
+    """Knowledge files and saved official pages searched together, best k passages by bge-m3 similarity.
+    Without saved pages (or with the web switched off) this is the plain knowledge-file search."""
+    from app.rag.retrieve import search
+
+    if not web_enabled():
+        return search(question)
     from app.web.site_index import get_site_index
 
-    hits = get_site_index().search(question)
-    if not rag.passes_gate(hits) and settings.brave_api_key:
-        from app.web.answer import web_hits
+    pool = [(h.similarity + KNOWLEDGE_BOOST, h) for h in search(question, 5)]
+    pool += [(h.similarity, h) for h in get_site_index().search(question, 5)]
+    return [h for _, h in sorted(pool, key=lambda x: -x[0])[:k]]
 
-        hits = web_hits(question)
-    return hits
+
+def doc_answer(question: str) -> RagAnswer:
+    return rag.answer(question, hits=document_hits(question))
+
+
+def doc_stream(question: str):
+    yield from rag.answer_stream(question, hits=document_hits(question))
+
+
+def official_hits(question: str):
+    """Brave live search of the official sites (only with a key); the saved pages are already in document_hits."""
+    from app.web.answer import web_hits
+
+    return web_hits(question)
 
 
 def web_stream(question: str):
@@ -73,14 +101,19 @@ def register_is_enough(question: str, reg) -> bool:
     return reg.matched and bool(DEADLINE_WORDS.search(question)) and (reg.form_hit or reg.score >= STRONG_SCORE)
 
 
-def ask(question: str, rows: list[dict], rag_answer=rag.answer, web=None, on_web_answer=None) -> Reply:
+def ask(question: str, rows: list[dict], rag_answer=doc_answer, web=None, on_web_answer=None) -> Reply:
     reg = answer_question(question, rows) if rows else None
     if reg and register_is_enough(question, reg):
         return Reply("register", reg.text, reg.citations, {"row_id": reg.row_id, "related": reg.related})
     doc = rag_answer(question)
+    if doc.found and any(is_web_source(s) for s in doc.sources):
+        if on_web_answer:
+            on_web_answer(question, doc)
+        return Reply("web", rag.render(doc).replace("Draft dataset", WEB_LABEL + " Draft"),
+                     [s["link"] for s in doc.sources], {"sources": doc.sources})
     if doc.found:
         return Reply("documents", rag.render(doc), [s["link"] for s in doc.sources], {"sources": doc.sources})
-    web = web or (web_answer if web_enabled() else None)
+    web = web or (web_answer if live_search_enabled() else None)
     if web:
         live = web(question)
         if live.found:
@@ -111,7 +144,7 @@ def _final(source: str, text: str, sources: list[dict], **extra) -> dict:
     return {"type": "final", "source": source, "answer": text, "sources": sources, **extra}
 
 
-def ask_stream(question: str, rows: list[dict], rag_stream=rag.answer_stream, web=None, on_web_answer=None):
+def ask_stream(question: str, rows: list[dict], rag_stream=doc_stream, web=None, on_web_answer=None):
     """Same routing as ask(), as a stream of JSON-ready events for the chat page:
     status -> (draft pieces, documents only) -> final. Only the final event is a checked answer."""
     yield {"type": "status", "text": "Checking the compliance register"}
@@ -119,19 +152,24 @@ def ask_stream(question: str, rows: list[dict], rag_stream=rag.answer_stream, we
     if reg and register_is_enough(question, reg):
         yield _final("register", reg.text, _register_sources(reg, rows), row_id=reg.row_id)
         return
-    yield {"type": "status", "text": "Searching the documents (about a minute on this laptop)"}
+    yield {"type": "status", "text": "Searching the documents and saved official pages (about a minute on this laptop)"}
     doc = None
     for event in rag_stream(question):
         if event["type"] == "draft":
             yield event
         else:
             doc = event["answer"]
+    if doc.found and any(is_web_source(s) for s in doc.sources):
+        if on_web_answer:
+            on_web_answer(question, doc)
+        yield _final("web", doc.text, doc.sources, note=WEB_LABEL)
+        return
     if doc.found:
         yield _final("documents", doc.text, doc.sources)
         return
-    web = web or (web_stream if web_enabled() else None)
+    web = web or (web_stream if live_search_enabled() else None)
     if web:
-        yield {"type": "status", "text": "Not in the documents; searching saved official government pages"}
+        yield {"type": "status", "text": "Not in the documents; searching official government websites live"}
         yield {"type": "draft_reset"}
         live = None
         for event in web(question):
