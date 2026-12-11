@@ -45,7 +45,7 @@ def review_item(change: dict, rows: list[dict]) -> dict | None:
         return None
     kind = kind_of(change)
     candidates = change["added"] if change["status"] == "changed" else change["added"][:80]
-    hits = [x for x in candidates if DUE.search(x) or TOPIC.search(x)]
+    hits = list(dict.fromkeys(x for x in candidates if DUE.search(x) or TOPIC.search(x)))  # pages repeat lines
     if change["status"] == "changed" and not hits:
         return None  # layout or news-ticker change
     if change["status"] == "new" and kind == "page" and not any(DUE.search(x) for x in hits):
@@ -62,3 +62,30 @@ def review_item(change: dict, rows: list[dict]) -> dict | None:
 
 def importance(item: dict) -> int:
     return (2 if item["due_date"] == "yes" else 0) + (2 if item["register_rows"] else 0) + (item["kind"] != "page")
+
+
+def routine_item(change: dict) -> dict:
+    """A held page with nothing that looks like a rule change (layout, news ticker, ordinary new page).
+    It still waits for the expert, but in the "routine" list that can be approved in one click."""
+    return {"url": change["url"], "title": change.get("title"), "site": change.get("site"), "change": change["status"],
+            "kind": "page", "due_date": "no", "register_rows": "",
+            "excerpt": "\n".join(x[:300] for x in change["added"][:3])}
+
+
+def queue_items(changes: list[dict], rows: list[dict]) -> list[dict]:
+    """One review row per held page, most important first. Out-of-date documents are dropped, never queued."""
+    from app.web.crawl import QUARANTINE
+
+    items = []
+    for c in changes:
+        if is_stale({"url": c["url"], "title": c.get("title", ""), "text": c.get("text", "")}):
+            held = QUARANTINE / c.get("page_file", "")
+            if c.get("held") and held.is_file():
+                held.unlink()
+            continue
+        item = review_item(c, rows) or routine_item(c)
+        item["importance"] = importance(item)
+        if c.get("held"):
+            item["page_file"] = c.get("page_file")
+        items.append(item)
+    return sorted(items, key=lambda x: -x["importance"])

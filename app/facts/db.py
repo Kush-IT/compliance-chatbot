@@ -1,5 +1,6 @@
 """Facts store: one row per register obligation (SQLite or PostgreSQL via SQLAlchemy)."""
-from sqlalchemy import Column, Date, DateTime, Integer, MetaData, String, Table, Text, create_engine, func, select
+from sqlalchemy import (Column, Date, DateTime, Integer, MetaData, String, Table, Text, create_engine, func, inspect,
+                        select, text)
 from sqlalchemy.engine import Engine
 
 metadata = MetaData()
@@ -73,14 +74,32 @@ site_updates = Table(
     Column("due_date", String(5)),     # "yes" when it talks about due dates, extensions or late fees
     Column("register_rows", Text),     # register rows it may affect, e.g. "#5 GSTR-3B"
     Column("excerpt", Text),           # the lines that triggered it
-    Column("status", String(20), server_default="new"),  # new / applied / no action
+    Column("status", String(20), server_default="new"),  # new / approved / rejected (S6-2)
+    Column("page_file", Text),         # the held copy in data/site_index/quarantine, released on approval
+    Column("importance", Integer),     # 0 = routine page change; higher = due dates, register rows, notifications
+    Column("reviewed_on", Date),
+    Column("note", Text),              # the expert's note, e.g. "register #5 updated"
 )
 
 
 def get_engine(url: str) -> Engine:
     engine = create_engine(url, future=True)
     metadata.create_all(engine)
+    add_missing_columns(engine)
     return engine
+
+
+def add_missing_columns(engine: Engine) -> None:
+    """create_all() does not change existing tables: add columns that later sprints introduced."""
+    insp = inspect(engine)
+    for table in metadata.sorted_tables:
+        if not insp.has_table(table.name):
+            continue
+        have = {c["name"] for c in insp.get_columns(table.name)}
+        for col in table.columns:
+            if col.name not in have:
+                with engine.begin() as conn:
+                    conn.execute(text(f"ALTER TABLE {table.name} ADD COLUMN {col.name} {col.type.compile(engine.dialect)}"))
 
 
 def load_rows(engine: Engine) -> list[dict]:

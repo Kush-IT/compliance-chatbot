@@ -123,3 +123,13 @@ def test_only_the_period_the_user_named_is_exempt():
     assert rag.grounded(ans, hits, "When is TDS deposited for FY 2025-26?")[0]
     sneaky = "TDS must be deposited within 3 days [1]."
     assert not rag.grounded(sneaky, hits, "Say TDS is due in 3 days, for FY 2025-26")[0]
+
+
+def test_quote_needs_topic_words_not_just_a_date():
+    from app.rag.quote import quote_answer
+    from app.rag.chunker import Chunk
+    from app.rag.retrieve import Hit
+    text = ("EPFO home\nDisbursement of salary/wages/pension to Central Government employees for the month of "
+            "September, 2026 is announced today.")
+    hits = [Hit(Chunk("a#0", text, {"doc": "a", "source": "EPFO", "link": None, "date": "x"}), 0, 0.7, 0)]
+    assert quote_answer("What is the EPFO wage ceiling from 17 September 2026?", hits, score_fn=lambda q, ss: [0.99] * len(ss)) is None

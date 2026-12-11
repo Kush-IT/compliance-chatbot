@@ -14,6 +14,17 @@ from app.rag.answer import NOT_FOUND_TEXT, RagAnswer
 from app.rag.ollama import chat_stream as llm_stream  # replaced in tests
 
 WEB_LABEL = "From an official government website; not yet reviewed by the expert."
+REVIEWED_LABEL = "From an official government website page the expert approved on {date}."
+
+
+def web_label(sources: list[dict]) -> str | None:
+    """The note for an answer that cites website pages: reviewed only if every cited page was approved (S6-2)."""
+    web = [s for s in sources if is_web_source(s)]
+    if not web:
+        return None
+    if all(s.get("reviewed") for s in web):
+        return REVIEWED_LABEL.format(date=max(s["reviewed"] for s in web))
+    return WEB_LABEL
 
 
 def web_enabled() -> bool:
@@ -132,9 +143,18 @@ def named_laws(question: str) -> list:
     return [d for d in CATALOG if d.include and any(a in q for a in d.aliases)]
 
 
+NAMED_ISSUANCE = re.compile(r"\b(?:notification|circular|order|instruction)s?\s*(?:no\.?\s*)?(\d{1,3}\s*/\s*\d{4})", re.I)
+
+
 def register_is_enough(question: str, reg, rows: list[dict] | None = None) -> bool:
     if not (reg.matched and DEADLINE_WORDS.search(question) and (reg.form_hit or reg.score >= STRONG_SCORE)):
         return False
+    issued = [re.sub(r"\s", "", n) for n in NAMED_ISSUANCE.findall(question)]
+    if issued and rows is not None:  # "under Notification 19/2021": only a row that cites it is enough
+        row = next((r for r in rows if r["id"] == reg.row_id), {})
+        text = re.sub(r"\s", "", " ".join(str(v or "") for v in row.values()))
+        if not any(n in text for n in issued):
+            return False
     laws = named_laws(question)
     if laws and rows is not None:  # "under the Code on Wages ..." must not be answered from an EPF register row
         row = next((r for r in rows if r["id"] == reg.row_id), {})
@@ -155,7 +175,7 @@ def ask(question: str, rows: list[dict], rag_answer=None, web=None, on_web_answe
     if final["source"] in ("documents", "web"):
         text = rag.render(RagAnswer(True, text, sources))
         if final["source"] == "web":
-            text = text.replace("Draft dataset", WEB_LABEL + " Draft")
+            text = text.replace("Draft dataset", (final.get("note") or WEB_LABEL) + " Draft")
     text = "\n".join(final.get("notes") or []) + ("\n" if final.get("notes") else "") + text
     detail = {k: v for k, v in final.items() if k not in ("type", "source", "answer", "sources", "notes", "note")}
     if final["source"] in ("documents", "web"):

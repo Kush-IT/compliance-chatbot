@@ -23,6 +23,8 @@ from app.config import REPO_DIR
 from app.web.official import HEADERS, fetch, is_official
 
 STORE = REPO_DIR / "data" / "site_index" / "pages"
+QUARANTINE = STORE.parent / "quarantine"   # new or changed pages from the daily job, waiting for the expert (S6-1)
+REJECTED = QUARANTINE / "rejected.json"    # {url: hash} the expert rejected, so the same text is not queued again
 DELAY = 1.0
 # Hindi copies duplicate the English text; draft Bills are not the law in force.
 SKIP = re.compile(r"(hindi|[-_]bill[-_.]|/bill/|/wp-content/(plugins|themes)/|/wp-json/|/feed/|/xmlrpc|/(gu|ta|ml|or|hi|bn|te|kn|mr|pa|as)/help|gallery|contactus|feedback|privacy|disclaimer"
@@ -49,8 +51,12 @@ SITES = {
 }
 
 
-def page_path(url: str) -> Path:
-    return STORE / (hashlib.sha1(url.encode()).hexdigest()[:20] + ".json")
+def page_path(url: str, base: Path | None = None) -> Path:
+    return (base or STORE) / (hashlib.sha1(url.encode()).hexdigest()[:20] + ".json")
+
+
+def rejected() -> dict:
+    return json.loads(REJECTED.read_text(encoding="utf-8")) if REJECTED.exists() else {}
 
 
 def links_from(html: str, base: str) -> list[str]:
@@ -90,13 +96,20 @@ def robots_for(url: str) -> urllib.robotparser.RobotFileParser | None:
     return rp
 
 
-def save(page: dict, site: str) -> dict:
-    """Write the page if new or changed.
-    Returns {"status": "new" | "changed" | "same", "added": lines that were not on the saved copy}."""
+def save(page: dict, site: str, hold: bool = False) -> dict:
+    """Write the page if new or changed. With hold=True (the daily job) a new or changed page goes to QUARANTINE
+    instead of the live store: the bot does not use it until the expert approves it.
+    Returns {"status": "new" | "changed" | "same", "added": lines that were not on the saved copy, "held": bool}."""
     path = page_path(page["url"])
     digest = hashlib.sha1(page["text"].encode()).hexdigest()
     today = date.today().isoformat()
     lines = [x.strip() for x in page["text"].splitlines() if x.strip()]
+    if hold:
+        held = page_path(page["url"], QUARANTINE)
+        if held.exists() and json.loads(held.read_text(encoding="utf-8")).get("hash") == digest:
+            return {"status": "same", "added": [], "held": True}  # already waiting for the expert
+        if rejected().get(page["url"]) == digest:
+            return {"status": "same", "added": [], "held": False}  # the expert already said no to this text
     status, added = "new", lines
     if path.exists():
         old = json.loads(path.read_text(encoding="utf-8"))
@@ -108,11 +121,14 @@ def save(page: dict, site: str) -> dict:
         status, added = "changed", [x for x in lines if x not in before]
     record = {"url": page["url"], "title": page["title"], "text": page["text"], "site": site,
               "hash": digest, "fetched": today, "checked": today}
+    if hold:
+        QUARANTINE.mkdir(parents=True, exist_ok=True)
+        path = page_path(page["url"], QUARANTINE)
     path.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
-    return {"status": status, "added": added}
+    return {"status": status, "added": added, "held": hold, "page_file": path.name}
 
 
-def crawl_site(name: str, cfg: dict, log=print) -> dict:
+def crawl_site(name: str, cfg: dict, log=print, hold: bool = False) -> dict:
     STORE.mkdir(parents=True, exist_ok=True)
     robots = robots_for(cfg["seeds"][0])
     if robots is None:
@@ -140,7 +156,7 @@ def crawl_site(name: str, cfg: dict, log=print) -> dict:
             failed += 1
             continue
         pages += 1
-        result = save(page, name)
+        result = save(page, name, hold)
         if result["status"] != "same":
             changed += 1
             changes.append({"url": page["url"], "title": page["title"], "site": name, "text": page["text"], **result})

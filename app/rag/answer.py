@@ -126,7 +126,7 @@ def add_missing_citation(answer: str, hits: list[Hit]) -> str:
 def source_list(hits: list[Hit], used: set[int] | None = None) -> list[dict]:
     return [{"n": n, "doc": h.chunk.meta.get("doc"), "title": h.chunk.meta.get("source"),
              "link": h.chunk.meta.get("link"), "date": h.chunk.meta.get("date"),
-             "as_of": h.chunk.meta.get("date")}
+             "as_of": h.chunk.meta.get("date"), "reviewed": h.chunk.meta.get("reviewed")}
             for n, h in enumerate(hits, 1) if used is None or n in used]
 
 

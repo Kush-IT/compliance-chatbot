@@ -178,21 +178,32 @@ An answer that cites an official page is labelled "not yet reviewed by the exper
   Model GST Law). Each source shows its document year and fetch date.
 - After a crawl, call `POST /reload` or restart the server.
 
-## Daily update (new notifications, due-date changes)
+## Daily update, quarantine and expert review (Sprint 6)
 
-```powershell
-.\.venv\Scripts\python -m app.web.daily          # once a day; a second run the same day does nothing
-.\.venv\Scripts\python -m app.web.daily --force  # run again today
-powershell -ExecutionPolicy Bypass -File scripts\schedule_daily.ps1   # schedule it every day at 07:00
-```
+    python -m app.web.daily            at most once a day: re-crawl the official sites, read the manual drop folder
+    python -m app.web.daily --force    run again today
+    python -m app.web.weekly           weekly freshness report -> data/updates/weekly-<date>.md
 
-- Re-crawls the official sites. New and changed pages are searchable at once, labelled "not yet reviewed".
-- Picks out new notifications, circulars and advisories, and changed lines about due dates, extensions,
-  late fees or waivers, and names the register rows they may affect (by form code, e.g. GSTR-3B).
-- Writes `data/updates/<date>.md`, adds the items to the `site_updates` table (the "Website updates" sheet
-  of `scripts/export_feedback.py`) and reloads a running server. Log: `data/logs/daily-<date>.log`.
-- The register is never edited automatically: the expert applies confirmed due-date changes to the Excel
-  register and re-imports it.
+- **Quarantine.** New or changed pages found by the daily job are held in `data/site_index/quarantine/`. The bot does
+  not use them until the expert approves them. (A first full crawl with `python -m app.web.crawl` still loads pages
+  directly, because you start it yourself.)
+- **Expert review page:** open `http://127.0.0.1:8000/#review` (or use the "Expert review" link on the chat page).
+  - *Possible rule changes* come first: notifications, circulars, due-date or late-fee wording, and pages that name
+    a form in the register. Each shows the lines that triggered it, the register rows it may affect, and the full text.
+  - **Approve** makes the page live. Answers from it say "From an official government website page the expert
+    approved on <date>" and are not queued for a second review.
+  - **Reject** deletes the held copy. The same text is never queued again; a later change is.
+  - *Routine page changes* (layout, news tickers) can be approved in one click.
+  - The page also lists answers taken from live websites and answers users marked not helpful.
+  - The register is never edited automatically: edit the register file, re-import it, then call `/reload`.
+- **Manual drop** for sites that refuse automated access (mca.gov.in, pib.gov.in, gst.gov.in, incometaxindia.gov.in,
+  labour.gov.in). The bot never works around that refusal. Save the document yourself into `data/manual/<site>/`
+  (.pdf, .html, .txt). Optionally add `<file>.url` containing its official address. The next daily run queues it
+  for review like a crawled page.
+- **Weekly report:** the days the daily job ran, pages per site (live, out of date, waiting), what was found and
+  decided this week, what is still waiting (oldest first), and user ratings. It is also on the review page.
+- The daily job is **not scheduled**. `scripts/schedule_daily.ps1` registers it (07:00, plus 10 minutes after logon)
+  when you decide to.
 
 ## Live fallback to official websites (optional, Brave key)
 

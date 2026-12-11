@@ -44,8 +44,9 @@ def passages(page: dict) -> list[Chunk]:
     fetched = page.get("fetched") or date.today().isoformat()
     year = doc_year(page)
     when = f"document year {year}; fetched {fetched}" if year else f"document date unknown; fetched {fetched}"
-    meta = {"doc": page["url"], "source": page["title"], "link": page["url"], "date": when,
-            "area": "web", "title": page["title"]}
+    meta = {"doc": page["url"], "source": page["title"], "date": when, "area": "web", "title": page["title"],
+            "link": page["url"] if page["url"].startswith("http") else None,  # manual drops may have no address
+            "reviewed": page.get("approved")}  # date the expert approved it (S6-2), else None
     return [Chunk(f"{page['url']}#{i}", f"{page['title']}\n{text}", dict(meta)) for i, text in enumerate(out)]
 
 

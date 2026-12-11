@@ -1,4 +1,4 @@
-"""FastAPI app: /health, /ask, /ask/stream, /feedback, /reload, and the chat page at /."""
+"""FastAPI app: /health, /ask, /ask/stream, /feedback, /reload, /review/*, and the chat page at /."""
 import json
 from functools import lru_cache
 from pathlib import Path
@@ -126,6 +126,89 @@ def rate(r: Rating) -> dict:
             sources=json.dumps(r.sources, ensure_ascii=False), rating=r.rating, comment=r.comment,
         )).inserted_primary_key[0]
     return {"saved": True, "id": new_id}
+
+
+# --- S6-2: expert review page (/#review). The server listens on 127.0.0.1 only, so only this laptop can reach it.
+
+def _rows(table, *where, order=None, limit=200) -> list[dict]:
+    from sqlalchemy import select
+
+    q = select(table).where(*where).order_by(*(order or [table.c.id.desc()])).limit(limit)
+    with db_engine().connect() as conn:
+        return [{k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in r._mapping.items()}
+                for r in conn.execute(q)]
+
+
+@app.get("/review/items")
+def review_items() -> dict:
+    from app.facts.db import site_updates
+
+    waiting = _rows(site_updates, site_updates.c.status == "new",
+                    order=[site_updates.c.importance.desc().nulls_last(), site_updates.c.id.desc()], limit=1000)
+    return {
+        "updates": [u for u in waiting if u.get("importance") != 0],
+        "routine": [u for u in waiting if u.get("importance") == 0],
+        "decided": _rows(site_updates, site_updates.c.status != "new", order=[site_updates.c.reviewed_on.desc()], limit=20),
+        "web_answers": _rows(web_review, web_review.c.status == "new"),
+        "ratings": _rows(feedback, feedback.c.rating < 0, feedback.c.reviewed == "new"),
+    }
+
+
+class Decision(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=1000)
+    action: Literal["approve", "reject"]
+    note: str | None = Field(default=None, max_length=1000)
+
+
+@app.post("/review/updates")
+def decide_updates(d: Decision) -> dict:
+    from app.web import review
+    from app.web.site_index import get_site_index
+
+    out = (review.approve if d.action == "approve" else review.reject)(db_engine(), d.ids, d.note)
+    get_site_index.cache_clear()  # approved pages are searchable from the next question
+    return out
+
+
+@app.get("/review/updates/{item_id}/text")
+def update_text(item_id: int) -> dict:
+    from fastapi import HTTPException
+    from app.web.review import held_text
+
+    page = held_text(db_engine(), item_id)
+    if not page:
+        raise HTTPException(404, "No saved copy for this item")
+    return page
+
+
+class Mark(BaseModel):
+    id: int
+    status: Literal["approved", "rejected", "correct", "wrong"]
+
+
+@app.post("/review/web_answers")
+def mark_web_answer(m: Mark) -> dict:
+    from sqlalchemy import update
+
+    with db_engine().begin() as conn:
+        n = conn.execute(update(web_review).where(web_review.c.id == m.id).values(status=m.status)).rowcount
+    return {"updated": n}
+
+
+@app.post("/review/ratings")
+def mark_rating(m: Mark) -> dict:
+    from sqlalchemy import update
+
+    with db_engine().begin() as conn:
+        n = conn.execute(update(feedback).where(feedback.c.id == m.id).values(reviewed=m.status)).rowcount
+    return {"updated": n}
+
+
+@app.get("/review/weekly")
+def weekly_report() -> dict:
+    from app.web.weekly import build
+
+    return {"markdown": build(db_engine())}
 
 
 # The built chat page (web/dist). Mounted last so the API routes above take priority.

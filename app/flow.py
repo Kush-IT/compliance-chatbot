@@ -125,10 +125,11 @@ def answered(state: State) -> State:
     q, doc = state["question"], state["doc"]
     extra = {"reason": doc.reason} if state.get("quoted") else {}
     notes = _notes(state, QUOTED_NOTE if state.get("quoted") else "")
-    if any(pipeline.is_web_source(s) for s in doc.sources):
-        if state["deps"].get("on_web_answer"):
+    label = pipeline.web_label(doc.sources)
+    if label:
+        if label == pipeline.WEB_LABEL and state["deps"].get("on_web_answer"):  # approved pages need no second review
             state["deps"]["on_web_answer"](q, doc)
-        return {"final": _final("web", doc.text, doc.sources, note=pipeline.WEB_LABEL, notes=notes, **extra)}
+        return {"final": _final("web", doc.text, doc.sources, note=label, notes=notes, **extra)}
     return {"final": _final("documents", doc.text, doc.sources, notes=notes, **extra)}
 
 

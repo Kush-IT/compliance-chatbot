@@ -5,19 +5,20 @@ queue them for the expert, write a short report and tell the running server to r
   python -m app.web.daily --force    run again today
   python -m app.web.daily --sites cbic,gst-tutorial
 
-New and changed pages are searchable straight away (answers from them are labelled "not yet reviewed").
-The register is never changed automatically: due-date changes go to the expert's review list.
+New and changed pages are held in quarantine (S6-1): the bot does not use them until the expert approves them
+on the review page (/#review). Documents saved by hand in data/manual/<site>/ (for sites such as MCA that refuse
+automated access) are queued the same way. The register is never changed automatically.
 """
 import argparse
 from datetime import date, datetime
 
-import httpx
 from sqlalchemy import insert
 
 from app.config import REPO_DIR, settings
 from app.facts.db import get_engine, load_rows, site_updates
 from app.web.crawl import SITES, STORE, crawl_site, prune
-from app.web.updates import importance, review_item
+from app.web.manual import ingest
+from app.web.updates import queue_items
 
 STAMP = STORE.parent / "last_daily_run.txt"
 REPORTS = REPO_DIR / "data" / "updates"
@@ -33,8 +34,10 @@ def write_report(items: list[dict], stats: list[dict], path) -> None:
     for s in stats:
         note = " (site refused automated access)" if s.get("skipped") else ""
         lines.append(f"- {s['site']}: {s['pages']} pages checked, {s['changed']} new or changed{note}")
-    lines += ["", f"## {len(items)} item(s) for the expert" if items else "## Nothing that looks like a rule change today", ""]
-    for i in items:
+    rules = [i for i in items if i.get("importance", 1)]
+    lines += ["", f"## {len(rules)} possible rule change(s) for the expert" if rules else "## Nothing that looks like a rule change today",
+              f"{len(items) - len(rules)} routine page change(s) are also waiting on the review page.", ""]
+    for i in rules:
         flag = "DUE DATE / LATE FEE  " if i["due_date"] == "yes" else ""
         lines.append(f"### {flag}{i['kind']}: {i['title']}")
         lines.append(f"{i['change']} page: {i['url']}")
@@ -46,23 +49,19 @@ def write_report(items: list[dict], stats: list[dict], path) -> None:
 
 def run(sites: list[str], log) -> dict:
     log(f"Removed {prune()} saved pages that are now excluded")
-    stats = [crawl_site(name, SITES[name], log=log) for name in sites]
+    stats = [crawl_site(name, SITES[name], log=log, hold=True) for name in sites]
+    manual = ingest(log=log)
+    if manual:
+        stats.append({"site": "manual drop", "pages": len(manual), "changed": len(manual), "changes": manual})
     engine = get_engine(settings.database_url)
-    rows = load_rows(engine)
-    items = [x for s in stats for c in s["changes"] if (x := review_item(c, rows))]
-    items.sort(key=lambda x: -importance(x))
+    items = queue_items([c for s in stats for c in s["changes"]], load_rows(engine))
     if items:
         with engine.begin() as conn:
             conn.execute(insert(site_updates), [{**i, "found_on": date.today()} for i in items])
     REPORTS.mkdir(parents=True, exist_ok=True)
     report = REPORTS / f"{date.today().isoformat()}.md"
     write_report(items, stats, report)
-    try:  # a running chat server picks up the new pages
-        r = httpx.post("http://127.0.0.1:8000/reload", timeout=120)
-        log(f"Server reloaded: {r.json()}")
-    except httpx.HTTPError:
-        log("Server not running; it will load the new pages when started")
-    log(f"{len(items)} item(s) for review ({sum(i['due_date'] == 'yes' for i in items)} about due dates). Report: {report}")
+    log(f"{len(items)} page(s) held for review ({sum(i['due_date'] == 'yes' for i in items)} about due dates). Report: {report}")
     return {"items": items, "stats": stats, "report": report}
 
 

@@ -109,3 +109,9 @@ def test_register_does_not_answer_for_another_named_law(rows):
     reg = type("R", (), {"matched": True, "score": 9, "form_hit": True, "row_id": rows[0]["id"]})()
     assert pipeline.register_is_enough("When is it due?", reg, rows)
     assert not pipeline.register_is_enough("Under the Code on Wages, when must wages be paid?", reg, rows)
+
+
+def test_register_does_not_answer_for_a_notification_it_does_not_cite(rows):
+    reg = pipeline.answer_question("When is GSTR-3B late fee due under Notification 19/2021?", rows)
+    assert not pipeline.register_is_enough("When is GSTR-3B late fee due under Notification 19/2021?", reg, rows)
+    assert pipeline.register_is_enough("When is GSTR-3B late fee due?", reg, rows)

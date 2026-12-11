@@ -11,9 +11,10 @@ def test_save_reports_new_changed_and_same(tmp_path, monkeypatch):
     monkeypatch.setattr(crawl, "STORE", tmp_path)
     page = {"url": "https://cbic-gst.gov.in/a.html", "title": "A", "text": "line one\nline two"}
     assert crawl.save(page, "cbic")["status"] == "new"
-    assert crawl.save(page, "cbic") == {"status": "same", "added": []}
+    assert crawl.save(page, "cbic")["status"] == "same"
     page["text"] = "line one\nline two\nDue date for GSTR-3B extended to 25 Jan 2027"
-    assert crawl.save(page, "cbic") == {"status": "changed", "added": ["Due date for GSTR-3B extended to 25 Jan 2027"]}
+    r = crawl.save(page, "cbic")
+    assert r["status"] == "changed" and r["added"] == ["Due date for GSTR-3B extended to 25 Jan 2027"]
 
 
 def test_due_date_change_is_flagged_and_linked_to_register():
@@ -55,10 +56,10 @@ def test_daily_runs_once_a_day(tmp_path, monkeypatch, engine):
     change = {"url": "https://cbic-gst.gov.in/pdf/advisory-2026.pdf", "title": "Advisory 2026", "site": "cbic",
               "status": "new", "text": "Advisory dated 1 Dec 2026", "added": ["Late fee for GSTR-3B waived for Nov 2026"]}
     monkeypatch.setattr(daily, "prune", lambda: 0)
-    monkeypatch.setattr(daily, "crawl_site", lambda name, cfg, log: {"site": name, "pages": 1, "changed": 1, "changes": [change]})
+    monkeypatch.setattr(daily, "crawl_site", lambda name, cfg, log, hold: {"site": name, "pages": 1, "changed": 1, "changes": [change]})
+    monkeypatch.setattr(daily, "ingest", lambda log: [])
     monkeypatch.setattr(daily, "settings", replace(daily.settings, database_url=str(engine.url)))
     monkeypatch.setattr(daily, "REPORTS", tmp_path)
-    monkeypatch.setattr(daily.httpx, "post", lambda *a, **k: (_ for _ in ()).throw(daily.httpx.ConnectError("off")))
     out = daily.run(["cbic"], log=lambda m: None)
     assert len(out["items"]) == 1 and "DUE DATE" in out["report"].read_text(encoding="utf-8")
     with engine.connect() as conn:
