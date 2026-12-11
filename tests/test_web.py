@@ -134,3 +134,11 @@ def test_old_documents_are_left_out(tmp_path):
     idx = SiteIndex(tmp_path)
     assert idx.pages == 1 and idx.stale == 1
     assert all("2024" in c.meta["date"] for c in idx.chunks)
+
+
+def test_crawler_skips_wordpress_code_files():
+    from app.web.crawl import in_scope
+    scope = ["https://www.epfo.gov.in/"]
+    assert not in_scope("https://www.epfo.gov.in/wp-content/plugins/add-search/x.js", scope)
+    assert not in_scope("https://www.epfo.gov.in/wp-content/themes/epfo-child/style.css", scope)
+    assert in_scope("https://www.epfo.gov.in/wp-content/uploads/2026/06/circular.pdf", scope)

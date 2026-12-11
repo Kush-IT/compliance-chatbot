@@ -25,7 +25,7 @@ from app.web.official import HEADERS, fetch, is_official
 STORE = REPO_DIR / "data" / "site_index" / "pages"
 DELAY = 1.0
 # Hindi copies duplicate the English text; draft Bills are not the law in force.
-SKIP = re.compile(r"(hindi|[-_]bill[-_.]|/bill/|/(gu|ta|ml|or|hi|bn|te|kn|mr|pa|as)/help|gallery|contactus|feedback|privacy|disclaimer"
+SKIP = re.compile(r"(hindi|[-_]bill[-_.]|/bill/|/wp-content/(plugins|themes)/|/wp-json/|/feed/|/xmlrpc|/(gu|ta|ml|or|hi|bn|te|kn|mr|pa|as)/help|gallery|contactus|feedback|privacy|disclaimer"
                   r"|sitemap|login|\.(jpg|jpeg|png|gif|svg|zip|xls|xlsx|doc|docx|mp4)$)", re.I)
 
 SITES = {
