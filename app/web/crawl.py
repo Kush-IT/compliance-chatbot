@@ -90,21 +90,26 @@ def robots_for(url: str) -> urllib.robotparser.RobotFileParser | None:
     return rp
 
 
-def save(page: dict, site: str) -> bool:
-    """Write the page if new or changed. Returns True when the text changed."""
+def save(page: dict, site: str) -> dict:
+    """Write the page if new or changed.
+    Returns {"status": "new" | "changed" | "same", "added": lines that were not on the saved copy}."""
     path = page_path(page["url"])
     digest = hashlib.sha1(page["text"].encode()).hexdigest()
     today = date.today().isoformat()
+    lines = [x.strip() for x in page["text"].splitlines() if x.strip()]
+    status, added = "new", lines
     if path.exists():
         old = json.loads(path.read_text(encoding="utf-8"))
         if old.get("hash") == digest:
             old["checked"] = today
             path.write_text(json.dumps(old, ensure_ascii=False), encoding="utf-8")
-            return False
+            return {"status": "same", "added": []}
+        before = {x.strip() for x in old.get("text", "").splitlines()}
+        status, added = "changed", [x for x in lines if x not in before]
     record = {"url": page["url"], "title": page["title"], "text": page["text"], "site": site,
               "hash": digest, "fetched": today, "checked": today}
     path.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
-    return True
+    return {"status": status, "added": added}
 
 
 def crawl_site(name: str, cfg: dict, log=print) -> dict:
@@ -112,9 +117,9 @@ def crawl_site(name: str, cfg: dict, log=print) -> dict:
     robots = robots_for(cfg["seeds"][0])
     if robots is None:
         log(f"[{name}] robots.txt refused or unreachable: skipping site")
-        return {"site": name, "pages": 0, "changed": 0, "skipped": "blocked"}
+        return {"site": name, "pages": 0, "changed": 0, "skipped": "blocked", "changes": []}
     queue = deque((u, 0) for u in cfg["seeds"])
-    seen, pages, changed, failed = set(), 0, 0, 0
+    seen, pages, changed, failed, changes = set(), 0, 0, 0, []
     while queue and pages < cfg["max_pages"]:
         url, depth = queue.popleft()
         if url in seen:
@@ -135,7 +140,10 @@ def crawl_site(name: str, cfg: dict, log=print) -> dict:
             failed += 1
             continue
         pages += 1
-        changed += save(page, name)
+        result = save(page, name)
+        if result["status"] != "same":
+            changed += 1
+            changes.append({"url": page["url"], "title": page["title"], "site": name, "text": page["text"], **result})
         if pages % 25 == 0:
             log(f"[{name}] {pages} pages ({changed} new or changed)")
         if "html" in page and depth < cfg["depth"]:
@@ -145,7 +153,7 @@ def crawl_site(name: str, cfg: dict, log=print) -> dict:
                         and urlparse(link).hostname == urlparse(url).hostname)):
                     queue.append((link, depth + 1))
     log(f"[{name}] done: {pages} pages saved or checked, {changed} new or changed, {failed} failed")
-    return {"site": name, "pages": pages, "changed": changed, "failed": failed}
+    return {"site": name, "pages": pages, "changed": changed, "failed": failed, "changes": changes}
 
 
 def main() -> None:

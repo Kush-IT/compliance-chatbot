@@ -58,6 +58,25 @@ web_review = Table(
 )
 
 
+# Changes found by the daily update (app/web/daily.py): new notifications, due-date changes. For the expert;
+# the register is never edited automatically.
+site_updates = Table(
+    "site_updates",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("found_on", Date, nullable=False),
+    Column("url", Text, nullable=False),
+    Column("title", Text),
+    Column("site", String(40)),
+    Column("change", String(20)),      # new page / changed page
+    Column("kind", String(40)),        # notification, circular, advisory, ... or page
+    Column("due_date", String(5)),     # "yes" when it talks about due dates, extensions or late fees
+    Column("register_rows", Text),     # register rows it may affect, e.g. "#5 GSTR-3B"
+    Column("excerpt", Text),           # the lines that triggered it
+    Column("status", String(20), server_default="new"),  # new / applied / no action
+)
+
+
 def get_engine(url: str) -> Engine:
     engine = create_engine(url, future=True)
     metadata.create_all(engine)

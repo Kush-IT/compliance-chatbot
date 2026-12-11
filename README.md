@@ -134,6 +134,22 @@ An answer that cites an official page is labelled "not yet reviewed by the exper
   Model GST Law). Each source shows its document year and fetch date.
 - After a crawl, call `POST /reload` or restart the server.
 
+## Daily update (new notifications, due-date changes)
+
+```powershell
+.\.venv\Scripts\python -m app.web.daily          # once a day; a second run the same day does nothing
+.\.venv\Scripts\python -m app.web.daily --force  # run again today
+powershell -ExecutionPolicy Bypass -File scripts\schedule_daily.ps1   # schedule it every day at 07:00
+```
+
+- Re-crawls the official sites. New and changed pages are searchable at once, labelled "not yet reviewed".
+- Picks out new notifications, circulars and advisories, and changed lines about due dates, extensions,
+  late fees or waivers, and names the register rows they may affect (by form code, e.g. GSTR-3B).
+- Writes `data/updates/<date>.md`, adds the items to the `site_updates` table (the "Website updates" sheet
+  of `scripts/export_feedback.py`) and reloads a running server. Log: `data/logs/daily-<date>.log`.
+- The register is never edited automatically: the expert applies confirmed due-date changes to the Excel
+  register and re-imports it.
+
 ## Live fallback to official websites (optional, Brave key)
 
 If the saved pages have nothing either and a Brave key is set, the bot searches official government

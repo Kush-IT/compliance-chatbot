@@ -18,7 +18,7 @@ from openpyxl.styles import Alignment, Font  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 
 from app.config import settings  # noqa: E402
-from app.facts.db import feedback, get_engine, web_review  # noqa: E402
+from app.facts.db import feedback, get_engine, site_updates, web_review  # noqa: E402
 
 
 def main() -> None:
@@ -35,6 +35,10 @@ def main() -> None:
     with get_engine(settings.database_url).connect() as conn:
         rows = [dict(r._mapping) for r in conn.execute(query)]
         web_rows = [dict(r._mapping) for r in conn.execute(web_query)]
+        upd_query = select(site_updates).order_by(site_updates.c.due_date.desc(), site_updates.c.id)
+        if not args.all:
+            upd_query = upd_query.where(site_updates.c.status == "new")
+        updates = [dict(r._mapping) for r in conn.execute(upd_query)]
 
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -72,11 +76,27 @@ def main() -> None:
             cell.alignment = Alignment(wrap_text=True, vertical="top")
     ws2.freeze_panes = "A2"
 
+    # Third sheet: changes the daily update found on official sites. The expert updates the register from these.
+    ws3 = wb.create_sheet("Website updates")
+    ws3.append(["ID", "Found on", "Due date / late fee?", "Kind", "Title", "Link", "New or changed", "May affect register",
+                "What changed", "Expert action (applied / no action)", "Notes"])
+    for r in updates:
+        ws3.append([r["id"], r["found_on"], r["due_date"], r["kind"], r["title"], r["url"], r["change"],
+                    r["register_rows"], r["excerpt"], "", ""])
+    for cell in ws3[1]:
+        cell.font = Font(bold=True)
+    for col, width in zip("ABCDEFGHIJK", (6, 12, 12, 14, 40, 50, 10, 25, 80, 20, 30)):
+        ws3.column_dimensions[col].width = width
+    for row in ws3.iter_rows(min_row=2):
+        for cell in row:
+            cell.alignment = Alignment(wrap_text=True, vertical="top")
+    ws3.freeze_panes = "A2"
+
     out_dir = REPO / "data" / "feedback"
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"feedback-{datetime.now():%Y%m%d-%H%M}.xlsx"
     wb.save(out)
-    print(f"Exported {len(rows)} ratings and {len(web_rows)} live-website answers to {out}")
+    print(f"Exported {len(rows)} ratings, {len(web_rows)} website answers and {len(updates)} website updates to {out}")
 
 
 if __name__ == "__main__":

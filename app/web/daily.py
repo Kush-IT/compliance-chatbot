@@ -1,0 +1,91 @@
+"""Once-a-day update: re-crawl the official sites, find new notifications and due-date changes,
+queue them for the expert, write a short report and tell the running server to reload.
+
+  python -m app.web.daily            runs at most once per day (safe to schedule several times)
+  python -m app.web.daily --force    run again today
+  python -m app.web.daily --sites cbic,gst-tutorial
+
+New and changed pages are searchable straight away (answers from them are labelled "not yet reviewed").
+The register is never changed automatically: due-date changes go to the expert's review list.
+"""
+import argparse
+from datetime import date, datetime
+
+import httpx
+from sqlalchemy import insert
+
+from app.config import REPO_DIR, settings
+from app.facts.db import get_engine, load_rows, site_updates
+from app.web.crawl import SITES, STORE, crawl_site, prune
+from app.web.updates import importance, review_item
+
+STAMP = STORE.parent / "last_daily_run.txt"
+REPORTS = REPO_DIR / "data" / "updates"
+LOGS = REPO_DIR / "data" / "logs"
+
+
+def already_ran_today() -> bool:
+    return STAMP.exists() and STAMP.read_text(encoding="utf-8").strip() == date.today().isoformat()
+
+
+def write_report(items: list[dict], stats: list[dict], path) -> None:
+    lines = [f"# Official website updates, {date.today():%d %b %Y}", ""]
+    for s in stats:
+        note = " (site refused automated access)" if s.get("skipped") else ""
+        lines.append(f"- {s['site']}: {s['pages']} pages checked, {s['changed']} new or changed{note}")
+    lines += ["", f"## {len(items)} item(s) for the expert" if items else "## Nothing that looks like a rule change today", ""]
+    for i in items:
+        flag = "DUE DATE / LATE FEE  " if i["due_date"] == "yes" else ""
+        lines.append(f"### {flag}{i['kind']}: {i['title']}")
+        lines.append(f"{i['change']} page: {i['url']}")
+        if i["register_rows"]:
+            lines.append(f"May affect register: {i['register_rows']}")
+        lines += ["", "```", i["excerpt"], "```", ""]
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def run(sites: list[str], log) -> dict:
+    log(f"Removed {prune()} saved pages that are now excluded")
+    stats = [crawl_site(name, SITES[name], log=log) for name in sites]
+    engine = get_engine(settings.database_url)
+    rows = load_rows(engine)
+    items = [x for s in stats for c in s["changes"] if (x := review_item(c, rows))]
+    items.sort(key=lambda x: -importance(x))
+    if items:
+        with engine.begin() as conn:
+            conn.execute(insert(site_updates), [{**i, "found_on": date.today()} for i in items])
+    REPORTS.mkdir(parents=True, exist_ok=True)
+    report = REPORTS / f"{date.today().isoformat()}.md"
+    write_report(items, stats, report)
+    try:  # a running chat server picks up the new pages
+        r = httpx.post("http://127.0.0.1:8000/reload", timeout=120)
+        log(f"Server reloaded: {r.json()}")
+    except httpx.HTTPError:
+        log("Server not running; it will load the new pages when started")
+    log(f"{len(items)} item(s) for review ({sum(i['due_date'] == 'yes' for i in items)} about due dates). Report: {report}")
+    return {"items": items, "stats": stats, "report": report}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--force", action="store_true")
+    ap.add_argument("--sites", help="comma-separated, default all: " + ",".join(SITES))
+    args = ap.parse_args()
+    if already_ran_today() and not args.force:
+        print("Already ran today; use --force to run again")
+        return
+    LOGS.mkdir(parents=True, exist_ok=True)
+    logfile = (LOGS / f"daily-{date.today().isoformat()}.log").open("a", encoding="utf-8")
+
+    def log(msg: str) -> None:
+        line = f"{datetime.now():%H:%M:%S} {msg}"
+        print(line, flush=True)
+        logfile.write(line + "\n")
+        logfile.flush()
+
+    run(args.sites.split(",") if args.sites else list(SITES), log)
+    STAMP.write_text(date.today().isoformat(), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
