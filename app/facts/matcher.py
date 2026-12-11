@@ -65,6 +65,7 @@ class Match:
     row: dict
     score: float
     form_hit: bool
+    name_hits: int = 0  # question words shared with the obligation's name
 
 
 def is_expired(row: dict, today: date) -> bool:
@@ -79,7 +80,8 @@ def score_row(question: str, row: dict, today: date) -> Match:
     score = FORM_WEIGHT if form_hit else 0
     # Words that only repeat the form code (e.g. "GSTR-3B" in a compliance name) are already counted.
     name_words = content_words(row.get("compliance")) - content_words(row.get("form"))
-    score += len(q_words & name_words)
+    name_hits = len(q_words & name_words)
+    score += name_hits
     due = (row.get("due_rule") or "").lower()
     if set(_words(question)) & DUE_WORDS and due and not due.startswith(NO_DUE):
         score += DUE_WEIGHT
@@ -92,7 +94,7 @@ def score_row(question: str, row: dict, today: date) -> Match:
         score += FREQ_WEIGHT
     if is_expired(row, today):
         score -= EXPIRED_PENALTY
-    return Match(row, score, form_hit)
+    return Match(row, score, form_hit, name_hits)
 
 
 def find_matches(question: str, rows: list[dict], today: date | None = None, limit: int = 4) -> list[Match]:

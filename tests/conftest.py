@@ -74,3 +74,12 @@ def register_xlsx(tmp_path):
 def imported(engine, register_xlsx):
     import_register(register_xlsx, engine)
     return engine
+
+
+@pytest.fixture(autouse=True)
+def no_live_web(monkeypatch, request):
+    """Tests never touch the crawled pages, Brave or Ollama unless a test asks for it."""
+    from app import pipeline
+
+    if "real_web_switch" not in request.keywords:
+        monkeypatch.setattr(pipeline, "web_enabled", lambda: False)

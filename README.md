@@ -114,9 +114,28 @@ For page development with live reload, run the API as above and `npm run dev` in
 .\.venv\Scripts\python scripts\export_feedback.py
 ```
 
-## Live fallback to official websites
+## Official websites: our own search index (no API key)
 
-When neither the register nor the knowledge files answer a question, the bot searches official government
+The bot keeps a local copy of the open official sites and searches it when the register and knowledge files
+have no answer. No API key or internet is needed at question time.
+
+```powershell
+.\.venv\Scripts\python -m app.web.crawl            # all sites
+.\.venv\Scripts\python -m app.web.crawl cbic       # one site
+```
+
+- Sites: GST tutorial, CBIC GST, Income Tax help pages, EPFO (see `SITES` in `app/web/crawl.py`).
+  incometaxindia.gov.in, labour.gov.in, gst.gov.in, pib.gov.in, indiacode.nic.in and mca.gov.in refuse
+  automated access, and that is respected; esic.gov.in was unreachable.
+- Polite: obeys robots.txt, one request a second, stays inside each site's section; Hindi copies and draft
+  Bills are skipped. Pages are saved in `data/site_index/pages/`; re-running only rewrites changed pages.
+- Documents whose newest year is before 2020 are never used for answers (CBIC still hosts 2017 FAQs on the
+  Model GST Law). Each source shows its document year and fetch date.
+- After a crawl, call `POST /reload` or restart the server.
+
+## Live fallback to official websites (optional, Brave key)
+
+If the saved pages have nothing either and a Brave key is set, the bot searches official government
 websites only (Brave Search API, limited to an allowlist in `app/web/official.py`: CBIC, GST portal,
 Income Tax, MCA, EPFO, ESIC, Labour, e-Gazette, India Code, PIB). It reads up to 3 pages, picks the best
 passages, and answers with the same citation and number checks. Such answers are labelled

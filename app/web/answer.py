@@ -1,4 +1,5 @@
 """Answer from live official pages, with the same prompt, citation and number checks as the knowledge files."""
+import re
 from datetime import date
 
 from rank_bm25 import BM25Plus  # stays positive on the few passages one page gives
@@ -13,6 +14,23 @@ MAX_PAGES = 3
 KEYWORD_CANDIDATES = 12
 
 
+YEAR_RE = re.compile(r"(?<!\d)(20[0-3]\d)(?!\d)")
+STALE_BEFORE = 2020  # e.g. CBIC's 2017 FAQ on the Model GST Law: fetched today, but out of date
+
+
+def doc_year(page: dict) -> int | None:
+    """Newest year named in the title, address or opening text: a rough guide to how current a document is."""
+    head = f"{page.get('title', '')} {page.get('url', '')} {page.get('text', '')[:3000]}"
+    this_year = date.today().year
+    years = [int(y) for y in YEAR_RE.findall(head) if int(y) <= this_year]
+    return max(years) if years else None
+
+
+def is_stale(page: dict) -> bool:
+    year = doc_year(page)
+    return year is not None and year < STALE_BEFORE
+
+
 def passages(page: dict) -> list[Chunk]:
     """Split a page into passages of about MAX_CHARS, keeping whole lines."""
     out, cur = [], ""
@@ -23,8 +41,10 @@ def passages(page: dict) -> list[Chunk]:
         cur = f"{cur}\n{line}" if cur else line[:MAX_CHARS]
     if cur:
         out.append(cur)
-    today = date.today().isoformat()
-    meta = {"doc": page["url"], "source": page["title"], "link": page["url"], "date": f"fetched {today}",
+    fetched = page.get("fetched") or date.today().isoformat()
+    year = doc_year(page)
+    when = f"document year {year}; fetched {fetched}" if year else f"document date unknown; fetched {fetched}"
+    meta = {"doc": page["url"], "source": page["title"], "link": page["url"], "date": when,
             "area": "web", "title": page["title"]}
     return [Chunk(f"{page['url']}#{i}", f"{page['title']}\n{text}", dict(meta)) for i, text in enumerate(out)]
 
@@ -36,28 +56,37 @@ def gather(question: str, search=official.search, fetch=official.fetch) -> list[
         if pages >= MAX_PAGES:
             break
         page = fetch(result["url"])
-        if page:
+        if page and not is_stale(page):
             chunks.extend(passages(page))
             pages += 1
     return chunks
 
 
-def rank(question: str, chunks: list[Chunk], k: int = 3, embed_fn=embed) -> list[Hit]:
-    """Keyword shortlist, then bge-m3 similarity on the shortlist, merged by RRF."""
-    if not chunks:
+def rerank(question: str, shortlist: list[tuple[Chunk, float]], k: int = 3, embed_fn=embed) -> list[Hit]:
+    """bge-m3 similarity on a keyword shortlist, merged with the keyword order by RRF."""
+    if not shortlist:
         return []
-    bm25 = BM25Plus([tokens(c.text) for c in chunks])
-    scores = bm25.get_scores(tokens(question))
-    shortlist = sorted(range(len(chunks)), key=lambda i: -scores[i])[:KEYWORD_CANDIDATES]
-    vectors = embed_fn([question] + [chunks[i].text for i in shortlist])
+    vectors = embed_fn([question] + [c.text for c, _ in shortlist])
     q = vectors[0]
-    sims = {chunks[i].id: sum(a * b for a, b in zip(q, v)) for i, v in zip(shortlist, vectors[1:])}
-    kw = [(chunks[i].id, float(scores[i])) for i in shortlist]
-    vec = sorted(sims.items(), key=lambda x: -x[1])
-    fused = rrf(vec, kw)
-    by_id = {c.id: c for c in chunks}
+    sims = {c.id: sum(a * b for a, b in zip(q, v)) for (c, _), v in zip(shortlist, vectors[1:])}
+    kw = [(c.id, score) for c, score in shortlist]
+    fused = rrf(sorted(sims.items(), key=lambda x: -x[1]), kw)
+    by_id = {c.id: c for c, _ in shortlist}
     top = sorted(fused, key=lambda cid: -fused[cid])[:k]
     return [Hit(by_id[c], fused[c], sims.get(c, 0.0), dict(kw).get(c, 0.0)) for c in top]
+
+
+def keyword_shortlist(question: str, chunks: list[Chunk], bm25=None, n: int = KEYWORD_CANDIDATES):
+    bm25 = bm25 or BM25Plus([tokens(c.text) for c in chunks])
+    scores = bm25.get_scores(tokens(question))
+    best = sorted(range(len(chunks)), key=lambda i: -scores[i])[:n]
+    return [(chunks[i], float(scores[i])) for i in best]
+
+
+def rank(question: str, chunks: list[Chunk], k: int = 3, embed_fn=embed) -> list[Hit]:
+    if not chunks:
+        return []
+    return rerank(question, keyword_shortlist(question, chunks), k, embed_fn)
 
 
 def web_hits(question: str) -> list[Hit]:

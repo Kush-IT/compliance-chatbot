@@ -47,8 +47,8 @@ def test_reload_rereads_register(monkeypatch, rows):
     monkeypatch.setattr(api, "load_rows", lambda engine: calls.append(1) or rows)
     monkeypatch.setattr(api, "get_engine", lambda url: None)
     api.register_rows.cache_clear()
-    assert client.post("/reload").json() == {"rows": len(rows)}
-    assert client.post("/reload").json() == {"rows": len(rows)}
+    assert client.post("/reload").json()["rows"] == len(rows)
+    assert client.post("/reload").json()["rows"] == len(rows)
     assert len(calls) == 2
     api.register_rows.cache_clear()
 

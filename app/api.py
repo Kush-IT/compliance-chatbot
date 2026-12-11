@@ -60,8 +60,11 @@ def register_rows() -> tuple[dict, ...]:
 @app.post("/reload")
 def reload_register() -> dict:
     """Re-read the register: import a new register file, then call this instead of restarting."""
+    from app.web.site_index import get_site_index
+
     register_rows.cache_clear()
-    return {"rows": len(register_rows())}
+    get_site_index.cache_clear()
+    return {"rows": len(register_rows()), "official_pages": get_site_index().pages}
 
 
 class Question(BaseModel):

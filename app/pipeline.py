@@ -14,19 +14,31 @@ from app.facts.answer import answer_question
 from app.rag import answer as rag
 from app.rag.answer import NOT_FOUND_TEXT, RagAnswer
 
-WEB_LABEL = "Live from an official government website; not yet reviewed by the expert."
+WEB_LABEL = "From an official government website; not yet reviewed by the expert."
 
 
 def web_enabled() -> bool:
-    return settings.web_fallback and bool(settings.brave_api_key)
+    from app.web.site_index import has_pages
+
+    return settings.web_fallback and (has_pages() or bool(settings.brave_api_key))
+
+
+def official_hits(question: str):
+    """Saved official pages first (no key, works offline); Brave live search only if that finds nothing."""
+    from app.web.site_index import get_site_index
+
+    hits = get_site_index().search(question)
+    if not rag.passes_gate(hits) and settings.brave_api_key:
+        from app.web.answer import web_hits
+
+        hits = web_hits(question)
+    return hits
 
 
 def web_stream(question: str):
-    """Answer events from live official pages; same checks as the knowledge files."""
-    from app.web.answer import web_hits
-
+    """Answer events from official website pages; same checks as the knowledge files."""
     try:
-        hits = web_hits(question)
+        hits = official_hits(question)
     except httpx.HTTPError as exc:
         yield {"type": "checked", "answer": RagAnswer(False, NOT_FOUND_TEXT, reason=f"web search failed: {type(exc).__name__}")}
         return
@@ -52,6 +64,11 @@ class Reply:
     detail: dict = field(default_factory=dict)
 
 
+def register_is_close(reg) -> bool:
+    """Good enough to offer as "closest register entry": names the form or two words of the obligation."""
+    return bool(reg and reg.matched and (reg.form_hit or reg.name_hits >= 2))
+
+
 def register_is_enough(question: str, reg) -> bool:
     return reg.matched and bool(DEADLINE_WORDS.search(question)) and (reg.form_hit or reg.score >= STRONG_SCORE)
 
@@ -71,7 +88,7 @@ def ask(question: str, rows: list[dict], rag_answer=rag.answer, web=None, on_web
                 on_web_answer(question, live)
             return Reply("web", rag.render(live).replace("Draft dataset", WEB_LABEL + " Draft"),
                          [s["link"] for s in live.sources], {"sources": live.sources})
-    if reg and reg.matched:
+    if register_is_close(reg):
         return Reply("register", "Not in the knowledge files; closest register entry:\n" + reg.text,
                      reg.citations, {"row_id": reg.row_id, "rag_reason": doc.reason})
     return Reply("none", doc.text, [], {"rag_reason": doc.reason})
@@ -114,7 +131,7 @@ def ask_stream(question: str, rows: list[dict], rag_stream=rag.answer_stream, we
         return
     web = web or (web_stream if web_enabled() else None)
     if web:
-        yield {"type": "status", "text": "Not in the documents; searching official government websites"}
+        yield {"type": "status", "text": "Not in the documents; searching saved official government pages"}
         yield {"type": "draft_reset"}
         live = None
         for event in web(question):
@@ -127,7 +144,7 @@ def ask_stream(question: str, rows: list[dict], rag_stream=rag.answer_stream, we
                 on_web_answer(question, live)
             yield _final("web", live.text, live.sources, note=WEB_LABEL)
             return
-    if reg and reg.matched:
+    if register_is_close(reg):
         yield _final("register", "Not in the knowledge files; closest register entry:\n" + reg.text,
                      _register_sources(reg, rows), row_id=reg.row_id, reason=doc.reason)
     else:

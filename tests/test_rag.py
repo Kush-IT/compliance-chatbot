@@ -92,3 +92,8 @@ def test_chunk_carries_subheading_and_scope_note():
     chunks = chunk_text(doc, "t.md")
     assert [c.text.splitlines()[0] for c in chunks] == ["TDS > Deposit of TDS", "TDS > Forms"]
     assert all("Income-tax Act, 1961" in c.text for c in chunks)
+
+
+def test_non_answer_counts_as_not_found():
+    a = rag.answer("q", _hits(), llm=lambda s, u: "The time limit is not specified, but the due date is the 20th [1].")
+    assert not a.found and "do not answer" in a.reason

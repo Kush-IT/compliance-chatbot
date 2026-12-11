@@ -16,7 +16,7 @@ ALLOWED_DOMAINS = (
     "cbic-gst.gov.in", "cbic.gov.in", "gst.gov.in", "gstcouncil.gov.in",
     "incometax.gov.in", "incometaxindia.gov.in",
     "mca.gov.in",
-    "epfindia.gov.in", "esic.gov.in", "labour.gov.in", "shramsuvidha.gov.in",
+    "epfindia.gov.in", "epfo.gov.in", "esic.gov.in", "labour.gov.in", "shramsuvidha.gov.in",
     "egazette.gov.in", "indiacode.nic.in", "pib.gov.in", "finmin.gov.in",
 )
 SEARCH_URL = "https://api.search.brave.com/res/v1/web/search"
@@ -87,18 +87,18 @@ def html_to_text(html: str) -> tuple[str, str]:
     return parser.title.strip(), text
 
 
-def pdf_to_text(data: bytes) -> str:
+def pdf_to_text(data: bytes, max_pages: int = MAX_PDF_PAGES) -> str:
     import pymupdf
 
     with pymupdf.open(stream=io.BytesIO(data), filetype="pdf") as doc:
-        return "\n".join(doc[i].get_text() for i in range(min(len(doc), MAX_PDF_PAGES)))
+        return "\n".join(doc[i].get_text() for i in range(min(len(doc), max_pages)))
 
 
-def fetch(url: str) -> dict | None:
+def fetch(url: str, max_pdf_pages: int = MAX_PDF_PAGES, keep_html: bool = False) -> dict | None:
     """Fetch an official page and return {url, title, text}, or None if it is blocked, too big or not official."""
     if not is_official(url):
         return None
-    hit = _cache.get(url)
+    hit = None if keep_html else _cache.get(url)  # crawls skip the in-memory cache
     if hit and time.time() - hit[0] < CACHE_SECONDS:
         return hit[1]
     page = None
@@ -109,14 +109,17 @@ def fetch(url: str) -> dict | None:
         if r.status_code == 200 and is_official(final) and len(r.content) <= MAX_BYTES:
             kind = r.headers.get("content-type", "").lower()
             if "pdf" in kind or final.lower().endswith(".pdf"):
-                title, text = final.rsplit("/", 1)[-1], pdf_to_text(r.content)
+                title, text = final.rsplit("/", 1)[-1], pdf_to_text(r.content, max_pdf_pages)
             elif "html" in kind or "text" in kind:
                 title, text = html_to_text(r.text)
             else:
                 title, text = "", ""
             if len(text) > 200:
                 page = {"url": final, "title": title or final, "text": text}
+                if keep_html and "html" in kind:
+                    page["html"] = r.text
     except (httpx.HTTPError, ValueError, RuntimeError):
         page = None
-    _cache[url] = (time.time(), page)
+    if not keep_html:
+        _cache[url] = (time.time(), page)
     return page

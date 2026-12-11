@@ -118,6 +118,12 @@ def source_list(hits: list[Hit], used: set[int] | None = None) -> list[dict]:
             for n, h in enumerate(hits, 1) if used is None or n in used]
 
 
+NON_ANSWER = re.compile(
+    r"\b(is|are) not (specified|mentioned|stated|given|provided)|\bdoes(n't| not) (specify|mention|state|say|provide)"
+    r"|\bdo(n't| not) (specify|mention|state|say|provide)|\bno information\b|\bnot (available|found) in the sources",
+    re.I)
+
+
 def passes_gate(hits: list[Hit]) -> bool:
     return bool(hits) and max(h.similarity for h in hits) >= MIN_SIMILARITY
 
@@ -126,6 +132,8 @@ def finish(reply: str, hits: list[Hit]) -> RagAnswer:
     """Turn the model's raw reply into a checked answer, or "not found"."""
     if "NOT_FOUND" in reply.upper().replace(" ", "_"):
         return RagAnswer(False, NOT_FOUND_TEXT, source_list(hits), reason="model said not found")
+    if NON_ANSWER.search(reply):  # "the time limit is not specified, but ..." is not an answer
+        return RagAnswer(False, NOT_FOUND_TEXT, source_list(hits), reason="model said the sources do not answer it")
     reply = add_missing_citation(reply, hits)
     ok, why = grounded(reply, hits)
     if not ok:

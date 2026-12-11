@@ -32,7 +32,7 @@ def test_gather_skips_pages_that_fail_and_caps_pages():
              for i in (1, 2, 3, 4)}
     chunks = web.gather("q", search=lambda q: results, fetch=lambda u: pages.get(u))
     assert {c.meta["link"] for c in chunks} == {"https://gst.gov.in/1", "https://gst.gov.in/2", "https://gst.gov.in/3"}
-    assert all(c.meta["date"].startswith("fetched ") for c in chunks)
+    assert all("fetched " in c.meta["date"] for c in chunks)
 
 
 def test_rank_returns_top_passages():
@@ -68,9 +68,69 @@ def test_web_not_found_falls_through(rows):
     assert events[-1]["source"] == "none"
 
 
-def test_web_off_without_key(monkeypatch):
+@pytest.mark.real_web_switch
+def test_web_switch(monkeypatch):
     from dataclasses import replace
-    monkeypatch.setattr(pipeline, "settings", replace(pipeline.settings, brave_api_key=""))
-    assert not pipeline.web_enabled()
-    monkeypatch.setattr(pipeline, "settings", replace(pipeline.settings, brave_api_key="k", web_fallback=True))
-    assert pipeline.web_enabled()
+    from app.web import site_index
+    monkeypatch.setattr(site_index, "has_pages", lambda: False)
+    monkeypatch.setattr(pipeline, "settings", replace(pipeline.settings, brave_api_key="", web_fallback=True))
+    assert not pipeline.web_enabled()                       # no saved pages, no key
+    monkeypatch.setattr(site_index, "has_pages", lambda: True)
+    assert pipeline.web_enabled()                           # saved pages are enough, no key needed
+    monkeypatch.setattr(pipeline, "settings", replace(pipeline.settings, web_fallback=False))
+    assert not pipeline.web_enabled()                       # WEB_FALLBACK=0 keeps it offline
+
+
+def test_site_index_searches_saved_pages(tmp_path):
+    import json
+    from app.web.site_index import SiteIndex
+    pages = [
+        {"url": "https://tutorial.gst.gov.in/a", "title": "GSTR-1", "fetched": "2026-12-11",
+         "text": "GSTR-1 is due on the 11th of the following month.\n" + "Other text.\n" * 30},
+        {"url": "https://cbic-gst.gov.in/b", "title": "Rates", "fetched": "2026-12-10",
+         "text": "Rate notification for cement and steel.\n" + "More rates.\n" * 30},
+    ]
+    for i, p in enumerate(pages):
+        (tmp_path / f"{i}.json").write_text(json.dumps(p), encoding="utf-8")
+    idx = SiteIndex(tmp_path)
+    hits = idx.search("When is GSTR-1 due?", embed_fn=lambda texts: [[1.0, 0.0]] * len(texts))
+    assert idx.pages == 2 and hits[0].chunk.meta["link"] == "https://tutorial.gst.gov.in/a"
+    assert hits[0].chunk.meta["date"] == "document date unknown; fetched 2026-12-11"
+
+
+def test_crawler_scope_and_links():
+    from app.web.crawl import in_scope, links_from
+    scope = ["https://tutorial.gst.gov.in/userguide/"]
+    assert in_scope("https://tutorial.gst.gov.in/userguide/returns/GSTR_1.htm", scope)
+    assert not in_scope("https://tutorial.gst.gov.in/other/page.htm", scope)
+    assert not in_scope("https://cleartax.in/userguide/x", scope)
+    assert not in_scope("https://tutorial.gst.gov.in/userguide/img/logo.png", scope)
+    links = links_from('<a href="GSTR3B.htm#top">x</a> <a href="http://tutorial.gst.gov.in/userguide/a.htm">y</a>',
+                       "https://tutorial.gst.gov.in/userguide/returns/index.htm")
+    assert links == ["https://tutorial.gst.gov.in/userguide/returns/GSTR3B.htm",
+                     "https://tutorial.gst.gov.in/userguide/a.htm"]
+
+
+def test_crawler_skips_hindi_and_draft_bills():
+    from app.web.crawl import in_scope
+    scope = ["https://cbic-gst.gov.in/"]
+    assert not in_scope("https://cbic-gst.gov.in/pdf/NN-29-Hindi.pdf", scope)
+    assert not in_scope("https://cbic-gst.gov.in/aces/Documents/CGST-bill-e.pdf", scope)
+    assert in_scope("https://cbic-gst.gov.in/pdf/circular-238-32-2024-GST.pdf", scope)
+
+
+def test_old_documents_are_left_out(tmp_path):
+    import json
+    from app.web.answer import doc_year, is_stale
+    from app.web.site_index import SiteIndex
+    old = {"url": "https://cbic-gst.gov.in/aces/Documents/faq-on-gst.pdf", "title": "faq-on-gst.pdf", "fetched": "2026-12-11",
+           "text": "FAQs ON GOODS AND SERVICES TAX\n2nd Edition. 31st March, 2017\nCredit note within 30 days.\n" * 5}
+    new = {"url": "https://cbic-gst.gov.in/pdf/circular-238-32-2024-GST.pdf", "title": "Circular 238", "fetched": "2026-12-11",
+           "text": "Circular No. 238/32/2024-GST dated 15 October 2024\nCredit note rules.\n" * 5}
+    assert doc_year(old) == 2017 and is_stale(old)
+    assert doc_year(new) == 2024 and not is_stale(new)
+    for i, p in enumerate((old, new)):
+        (tmp_path / f"{i}.json").write_text(json.dumps(p), encoding="utf-8")
+    idx = SiteIndex(tmp_path)
+    assert idx.pages == 1 and idx.stale == 1
+    assert all("2024" in c.meta["date"] for c in idx.chunks)

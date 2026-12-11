@@ -51,3 +51,9 @@ def test_stream_documents_sends_drafts_then_checked_answer(rows):
 def test_stream_failed_check_replaces_draft(rows):
     events = list(pipeline.ask_stream("What is the capital of France?", rows, rag_stream=_stream(False)))
     assert events[-1]["source"] == "none" and events[-1]["answer"] == NOT_FOUND_TEXT
+
+
+def test_no_irrelevant_register_fallback(rows):
+    # "GST" alone must not pull up an unrelated register row.
+    r = pipeline.ask("What is the GST rate on mobile phones?", rows, rag_answer=_rag(False))
+    assert r.source == "none"

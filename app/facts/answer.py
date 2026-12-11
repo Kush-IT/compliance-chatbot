@@ -21,6 +21,7 @@ class Answer:
     citations: list[str] = field(default_factory=list)
     score: float = 0.0
     form_hit: bool = False
+    name_hits: int = 0
 
 
 def _held(value: str | None) -> bool:
@@ -98,4 +99,5 @@ def answer_question(question: str, rows: list[dict], today: date | None = None) 
             f"#{r['id']} {r['compliance']}" + (f" ({r['form']})" if r["form"] else "")
             + (" (old rule)" if r["old_rule"] else "") for r in related)
     citations = [best["official_link"]] if best.get("official_link") else []
-    return Answer(True, text, best["id"], related, citations, matches[0].score, matches[0].form_hit)
+    return Answer(True, text, best["id"], related, citations, matches[0].score, matches[0].form_hit,
+                  matches[0].name_hits)
