@@ -12,7 +12,7 @@ from pathlib import Path
 from rank_bm25 import BM25Plus
 
 from app.config import REPO_DIR, settings
-from app.laws.catalog import CATALOG, included
+from app.laws.catalog import CATALOG, IT_NEW, IT_OLD, included
 from app.laws.extract import extract
 from app.laws.sections import chunks_for
 from app.rag import rerank
@@ -61,7 +61,7 @@ class LawIndex:
         self.heads = [i for i, c in enumerate(self.chunks) if c.meta["part"] == 0 and c.meta["heading"]]
         self.head_bm25 = BM25Plus([tokens(self.chunks[i].meta["heading"]) for i in self.heads]) if self.heads else None
 
-    def allowed(self, question: str) -> list[int]:
+    def allowed(self, question: str, regime: str | None = None) -> list[int]:
         """Central laws (plus a State's law when the question names the State), of the areas the question is about."""
         q = question.lower()
         named = {s for s in STATES if s.lower() in q}
@@ -72,8 +72,10 @@ class LawIndex:
         else:
             areas = {a for a, rx in AREA_HINTS.items() if re.search(rx, q)}
             keep = lambda c: not areas or c.meta["area"] in areas
+        other_it = {IT_OLD, IT_NEW} - {regime} if regime else set()  # the period picks one Income-tax Act
         return [i for i, c in enumerate(self.chunks)
-                if (c.meta["jurisdiction"] == "Central" or c.meta["jurisdiction"] in named) and keep(c)]
+                if (c.meta["jurisdiction"] == "Central" or c.meta["jurisdiction"] in named) and keep(c)
+                and c.meta["regime"] not in other_it]
 
     def named_sections(self, question: str) -> list[int]:
         """Chunks of a section the question names in a law it names: 'section 16 of the CGST Act'."""
@@ -85,8 +87,8 @@ class LawIndex:
         return [i for i, c in enumerate(self.chunks)
                 if c.meta["doc"] in docs and c.meta["section"].upper() in refs and c.meta["part"] <= 1]
 
-    def candidates(self, question: str, n: int = SHORTLIST) -> list[tuple[Chunk, float]]:
-        allowed = self.allowed(question)
+    def candidates(self, question: str, n: int = SHORTLIST, regime: str | None = None) -> list[tuple[Chunk, float]]:
+        allowed = self.allowed(question, regime)
         scores = self.bm25.get_scores(tokens(question))
         best = sorted(allowed, key=lambda i: -scores[i])[:n]
         if self.head_bm25:
@@ -96,12 +98,12 @@ class LawIndex:
             best += [self.heads[j] for j in by_head[:HEADING_SHORTLIST] if self.heads[j] not in best]
         return [(self.chunks[i], float(scores[i])) for i in best]
 
-    def search(self, question: str, k: int = 5, score_fn=rerank.scores) -> list[Hit]:
+    def search(self, question: str, k: int = 5, score_fn=rerank.scores, regime: str | None = None) -> list[Hit]:
         if not self.chunks:
             return []
         pinned = self.named_sections(question)
         hits = [Hit(self.chunks[i], PINNED, 0.0, 0.0, rerank=PINNED) for i in pinned]
-        cands = [(c, kw) for c, kw in self.candidates(question) if c.id not in {h.chunk.id for h in hits}]
+        cands = [(c, kw) for c, kw in self.candidates(question, regime=regime) if c.id not in {h.chunk.id for h in hits}]
         rr = score_fn(question, [c.text for c, _ in cands])
         ranked = sorted(zip(cands, rr), key=lambda x: -x[1])
         return (hits + [Hit(c, s, 0.0, kw, rerank=s) for (c, kw), s in ranked])[:k]

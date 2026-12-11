@@ -40,6 +40,9 @@ main { flex: 1; padding: 1rem 0 8rem; }
 .badge.documents { color: var(--documents); }
 .badge.none { color: var(--none); }
 .badge.web { color: var(--web); }
+.period-note { margin: 0.4rem 0 0; padding: 0.4rem 0.6rem; border-radius: 8px; background: #e8f4ec; color: #1f5f35; font-size: 0.85rem; }
+.badge.clarify { color: #9a6a00; }
+.hint { color: var(--muted); font-size: 0.85rem; align-self: center; }
 .web-note { margin: 0.4rem 0 0; padding: 0.4rem 0.6rem; border-radius: 8px; background: #f4ecfb; color: #5c2f86; font-size: 0.85rem; }
 .secs { color: var(--muted); font-weight: 400; text-transform: none; }
 .answer-text { white-space: pre-line; margin: 0.4rem 0 0.6rem; }

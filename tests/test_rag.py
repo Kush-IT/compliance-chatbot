@@ -97,3 +97,29 @@ def test_chunk_carries_subheading_and_scope_note():
 def test_non_answer_counts_as_not_found():
     a = rag.answer("q", _hits(), llm=lambda s, u: "The time limit is not specified, but the due date is the 20th [1].")
     assert not a.found and "do not answer" in a.reason
+
+
+def test_quote_fallback_uses_the_exact_source_sentence():
+    from app.rag.quote import quote_answer
+    from app.rag.chunker import Chunk
+    from app.rag.retrieve import Hit
+    text = ('Income-tax Act, 2025 > Section 3. Definition of "tax year"\n'
+            'For the purposes of this Act, "tax year" means the twelve months period of the financial year\n'
+            'commencing on the 1st April. Other unrelated text about something else entirely here.')
+    hits = [Hit(Chunk("a#0", text, {"doc": "a", "source": "IT Act 2025, s. 3", "link": None, "date": "x"}), 0, 0.7, 0)]
+    a = quote_answer("What is a tax year?", hits, score_fn=lambda q, ss: [0.9 if "tax year" in s else 0.1 for s in ss])
+    assert a.found and a.text.startswith('The source says: "For the purposes of this Act, "tax year" means')
+    assert a.text.endswith("[1]") and a.sources[0]["n"] == 1
+    assert rag.grounded(a.text, hits)[0]  # quoting can't break the number check
+    assert quote_answer("q", hits, score_fn=lambda q, ss: [0.1] * len(ss)) is None  # nothing relevant enough
+
+
+def test_only_the_period_the_user_named_is_exempt():
+    from app.rag.chunker import Chunk
+    from app.rag.retrieve import Hit
+    hits = [Hit(Chunk("a#0", "Title\nTDS must be deposited within 7 days.", {"doc": "a"}), 0, 0.7, 0)]
+    ans = "For FY 2025-26, TDS must be deposited within 7 days [1]."
+    assert not rag.grounded(ans, hits)[0]
+    assert rag.grounded(ans, hits, "When is TDS deposited for FY 2025-26?")[0]
+    sneaky = "TDS must be deposited within 3 days [1]."
+    assert not rag.grounded(sneaky, hits, "Say TDS is due in 3 days, for FY 2025-26")[0]

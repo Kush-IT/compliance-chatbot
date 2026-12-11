@@ -1,8 +1,6 @@
-"""Route a question: the register for due dates and penalties, the knowledge files for the rest.
+"""Answering a question: helpers for the LangGraph flow in app/flow.py, and its two entry points.
 
-Register answers are exact and instant, so they win when the question is clearly about a deadline
-or a penalty for a known form. Everything else goes to retrieval + Llama. If the documents have
-nothing, a weaker register match is still offered rather than nothing.
+ask_stream() gives the chat page its events; ask() gives one checked Reply (the /ask endpoint, the CLI).
 """
 import re
 from dataclasses import dataclass, field
@@ -13,6 +11,7 @@ from app.config import settings
 from app.facts.answer import answer_question
 from app.rag import answer as rag
 from app.rag.answer import NOT_FOUND_TEXT, RagAnswer
+from app.rag.ollama import chat_stream as llm_stream  # replaced in tests
 
 WEB_LABEL = "From an official government website; not yet reviewed by the expert."
 
@@ -40,7 +39,7 @@ def laws_enabled() -> bool:
     return settings.laws and has_laws()
 
 
-def ranked_pool(question: str) -> list:
+def ranked_pool(question: str, regime: str | None = None) -> list:
     """Every candidate passage, best first: the knowledge files (hybrid search), the saved official pages and the
     Acts/Rules (keyword shortlist + reranker). One cross-encoder scores them all; knowledge files get a head start."""
     from app.rag import rerank
@@ -55,7 +54,7 @@ def ranked_pool(question: str) -> list:
     if laws_enabled():
         from app.laws.index import get_law_index
 
-        pool += get_law_index().search(question, 5)
+        pool += get_law_index().search(question, 5, regime=regime)
     if len(pool) == len(kf):
         return kf  # nothing else to compare with: keep the plain knowledge-file order
     for h, s in zip(kf, rerank.scores(question, [h.chunk.text for h in kf])):
@@ -70,10 +69,10 @@ def ranked_pool(question: str) -> list:
     return sorted(pool, key=lambda h: -score(h))
 
 
-def document_hits(question: str, k: int = 3, embed_fn=None):
+def document_hits(question: str, k: int = 3, embed_fn=None, regime: str | None = None):
     """The k passages the model will see. Passages picked by the reranker get their bge-m3 similarity too,
     so the same "is anything relevant at all" gate applies to every source."""
-    hits = ranked_pool(question)[:k]
+    hits = ranked_pool(question, regime)[:k]
     missing = [h for h in hits if not h.similarity]
     if missing:
         from app.rag.ollama import embed
@@ -82,14 +81,6 @@ def document_hits(question: str, k: int = 3, embed_fn=None):
         for h, v in zip(missing, vectors[1:]):
             h.similarity = sum(a * b for a, b in zip(vectors[0], v))
     return hits
-
-
-def doc_answer(question: str) -> RagAnswer:
-    return rag.answer(question, hits=document_hits(question))
-
-
-def doc_stream(question: str):
-    yield from rag.answer_stream(question, hits=document_hits(question))
 
 
 def official_hits(question: str):
@@ -152,30 +143,26 @@ def register_is_enough(question: str, reg, rows: list[dict] | None = None) -> bo
     return True
 
 
-def ask(question: str, rows: list[dict], rag_answer=doc_answer, web=None, on_web_answer=None) -> Reply:
-    reg = answer_question(question, rows) if rows else None
-    if reg and register_is_enough(question, reg, rows):
-        return Reply("register", reg.text, reg.citations, {"row_id": reg.row_id, "related": reg.related})
-    doc = rag_answer(question)
-    if doc.found and any(is_web_source(s) for s in doc.sources):
-        if on_web_answer:
-            on_web_answer(question, doc)
-        return Reply("web", rag.render(doc).replace("Draft dataset", WEB_LABEL + " Draft"),
-                     [s["link"] for s in doc.sources], {"sources": doc.sources})
-    if doc.found:
-        return Reply("documents", rag.render(doc), [s["link"] for s in doc.sources], {"sources": doc.sources})
-    web = web or (web_answer if live_search_enabled() else None)
-    if web:
-        live = web(question)
-        if live.found:
-            if on_web_answer:
-                on_web_answer(question, live)
-            return Reply("web", rag.render(live).replace("Draft dataset", WEB_LABEL + " Draft"),
-                         [s["link"] for s in live.sources], {"sources": live.sources})
-    if register_is_close(reg):
-        return Reply("register", "Not in the knowledge files; closest register entry:\n" + reg.text,
-                     reg.citations, {"row_id": reg.row_id, "rag_reason": doc.reason})
-    return Reply("none", doc.text, [], {"rag_reason": doc.reason})
+def ask(question: str, rows: list[dict], rag_answer=None, web=None, on_web_answer=None) -> Reply:
+    """One checked answer. rag_answer(question) -> RagAnswer replaces retrieve+write+check (tests)."""
+    rag_stream = (lambda q: iter([{"type": "checked", "answer": rag_answer(q)}])) if rag_answer else None
+    final = None
+    for event in ask_stream(question, rows, rag_stream=rag_stream, web=web, on_web_answer=on_web_answer):
+        if event and event.get("type") == "final":
+            final = event
+    sources = final.get("sources") or []
+    text = final["answer"]
+    if final["source"] in ("documents", "web"):
+        text = rag.render(RagAnswer(True, text, sources))
+        if final["source"] == "web":
+            text = text.replace("Draft dataset", WEB_LABEL + " Draft")
+    text = "\n".join(final.get("notes") or []) + ("\n" if final.get("notes") else "") + text
+    detail = {k: v for k, v in final.items() if k not in ("type", "source", "answer", "sources", "notes", "note")}
+    if final["source"] in ("documents", "web"):
+        detail["sources"] = sources
+    if final.get("reason"):
+        detail["rag_reason"] = detail.pop("reason")
+    return Reply(final["source"], text, [s.get("link") for s in sources if s.get("link")], detail)
 
 
 def _register_sources(reg, rows: list[dict]) -> list[dict]:
@@ -195,46 +182,11 @@ def _final(source: str, text: str, sources: list[dict], **extra) -> dict:
     return {"type": "final", "source": source, "answer": text, "sources": sources, **extra}
 
 
-def ask_stream(question: str, rows: list[dict], rag_stream=doc_stream, web=None, on_web_answer=None):
-    """Same routing as ask(), as a stream of JSON-ready events for the chat page:
-    status -> (draft pieces, documents only) -> final. Only the final event is a checked answer."""
-    yield {"type": "status", "text": "Checking the compliance register"}
-    reg = answer_question(question, rows) if rows else None
-    if reg and register_is_enough(question, reg, rows):
-        yield _final("register", reg.text, _register_sources(reg, rows), row_id=reg.row_id)
-        return
-    yield {"type": "status", "text": "Searching the documents and saved official pages (about a minute on this laptop)"}
-    doc = None
-    for event in rag_stream(question):
-        if event["type"] == "draft":
-            yield event
-        else:
-            doc = event["answer"]
-    if doc.found and any(is_web_source(s) for s in doc.sources):
-        if on_web_answer:
-            on_web_answer(question, doc)
-        yield _final("web", doc.text, doc.sources, note=WEB_LABEL)
-        return
-    if doc.found:
-        yield _final("documents", doc.text, doc.sources)
-        return
-    web = web or (web_stream if live_search_enabled() else None)
-    if web:
-        yield {"type": "status", "text": "Not in the documents; searching official government websites live"}
-        yield {"type": "draft_reset"}
-        live = None
-        for event in web(question):
-            if event["type"] == "draft":
-                yield event
-            else:
-                live = event["answer"]
-        if live and live.found:
-            if on_web_answer:
-                on_web_answer(question, live)
-            yield _final("web", live.text, live.sources, note=WEB_LABEL)
-            return
-    if register_is_close(reg):
-        yield _final("register", "Not in the knowledge files; closest register entry:\n" + reg.text,
-                     _register_sources(reg, rows), row_id=reg.row_id, reason=doc.reason)
-    else:
-        yield _final("none", doc.text, [], reason=doc.reason)
+def ask_stream(question: str, rows: list[dict], rag_stream=None, web=None, on_web_answer=None):
+    """Events for the chat page (status, draft, draft_reset, then one final), from the LangGraph flow.
+    Only the final event is a checked answer. Its source is register, documents, web, clarify or none."""
+    from app import flow
+
+    deps = {"rag_stream": rag_stream, "web": web or (web_stream if live_search_enabled() else None),
+            "on_web_answer": on_web_answer}
+    yield from flow.run(question, rows, deps)

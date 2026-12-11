@@ -20,8 +20,13 @@ def test_other_question_uses_documents(rows):
 
 
 def test_falls_back_to_register_when_documents_have_nothing(rows):
-    r = pipeline.ask("Tell me about professional tax", rows, rag_answer=_rag(False))
+    r = pipeline.ask("Tell me about financial statements", rows, rag_answer=_rag(False))
     assert r.source == "register" and r.text.startswith("Not in the knowledge files")
+
+
+def test_state_dependent_question_asks_for_the_state(rows):
+    r = pipeline.ask("Tell me about professional tax", rows, rag_answer=_rag(False))
+    assert r.source == "clarify" and "Which State" in r.text and r.detail["options"][0]["append"] == " in Maharashtra"
 
 
 def test_nothing_found(rows):
@@ -77,7 +82,7 @@ def test_ranked_pool_reranks_all_sources_with_knowledge_head_start(monkeypatch):
     monkeypatch.setattr(retrieve, "search", lambda q, k=None, index=None: kf)
     monkeypatch.setattr(rerank, "scores", lambda q, texts: [kf_scores[h.chunk.id] for h in kf])
     monkeypatch.setattr(site_index, "get_site_index", lambda: type("I", (), {"search": lambda self, q, k=3: web})())
-    monkeypatch.setattr(law_index, "get_law_index", lambda: type("L", (), {"search": lambda self, q, k=5: law})())
+    monkeypatch.setattr(law_index, "get_law_index", lambda: type("L", (), {"search": lambda self, q, k=5, regime=None: law})())
     monkeypatch.setattr(pipeline, "web_enabled", lambda: True)
     monkeypatch.setattr(pipeline, "laws_enabled", lambda: True)
     docs = [h.chunk.meta["doc"] for h in pipeline.ranked_pool("q")]

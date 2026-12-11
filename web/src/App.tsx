@@ -24,6 +24,7 @@ const SOURCE_LABEL = {
   register: 'Compliance register',
   documents: 'Official documents',
   web: 'Official website (live, not reviewed)',
+  clarify: 'One question first',
   none: 'Not found',
 }
 
@@ -115,7 +116,9 @@ function Rating({ turn, onRated }: { turn: Turn; onRated: (r: 1 | -1) => void })
   )
 }
 
-function TurnView({ turn, onRated, now }: { turn: Turn; onRated: (r: 1 | -1) => void; now: number }) {
+function TurnView({ turn, onRated, now, onAsk, last }: {
+  turn: Turn; onRated: (r: 1 | -1) => void; now: number; onAsk: (q: string) => void; last: boolean
+}) {
   return (
     <div className="turn">
       <div className="question">{turn.question}</div>
@@ -126,13 +129,25 @@ function TurnView({ turn, onRated, now }: { turn: Turn; onRated: (r: 1 | -1) => 
               {SOURCE_LABEL[turn.final.source]}
               {turn.seconds !== undefined && <span className="secs"> · {turn.seconds.toFixed(0)} s</span>}
             </div>
+            {turn.final.notes?.map((n) => <p key={n} className="period-note">{n}</p>)}
             <AnswerText text={turn.final.answer} sources={turn.final.sources} turnId={turn.id} />
-            <Sources sources={turn.final.sources} turnId={turn.id} />
+            {turn.final.source === 'clarify' ? (
+              <div className="examples">
+                {turn.final.options?.map((o) => (
+                  <button key={o.label} className="chip" disabled={!last} onClick={() => onAsk(turn.question + o.append)}>
+                    {o.label}
+                  </button>
+                ))}
+                {turn.final.free_text && last && <span className="hint">or type your answer below with the State name</span>}
+              </div>
+            ) : (
+              <Sources sources={turn.final.sources} turnId={turn.id} />
+            )}
             {turn.final.note && <p className="web-note">{turn.final.note}</p>}
-            {turn.final.source !== 'none' && (
+            {turn.final.source !== 'none' && turn.final.source !== 'clarify' && (
               <p className="disclaimer">Draft dataset, not legal advice. Check the source before relying on it.</p>
             )}
-            <Rating turn={turn} onRated={onRated} />
+            {turn.final.source !== 'clarify' && <Rating turn={turn} onRated={onRated} />}
           </>
         ) : turn.error ? (
           <div className="error-text">{turn.error}</div>
@@ -222,8 +237,9 @@ export default function App() {
             </div>
           </div>
         )}
-        {turns.map((t) => (
-          <TurnView key={t.id} turn={t} now={now} onRated={(r) => update(t.id, () => ({ rated: r }))} />
+        {turns.map((t, i) => (
+          <TurnView key={t.id} turn={t} now={now} onAsk={ask} last={i === turns.length - 1}
+            onRated={(r) => update(t.id, () => ({ rated: r }))} />
         ))}
         <div ref={endRef} />
       </main>

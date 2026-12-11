@@ -138,6 +138,26 @@ For page development with live reload, run the API as above and `npm run dev` in
   (`eval/law_questions.jsonl`) recall@5 28/30 (93%).
 - `LAWS=0` switches law search off.
 
+## Safe answers (Sprint 5)
+
+Every question runs through one fixed LangGraph flow (`app/flow.py`):
+
+    clarify -> register -> retrieve -> write -> check -> (live web) -> fallback
+
+- **Right Income-tax Act for the period** (`app/regime.py`). The rule comes from the dataset (register #17, IT Act 2025 s.536):
+  FY 2025-26 and earlier (AY 2026-27 and earlier) use the Income-tax Act, 1961 and Rules, 1962. Tax year 2026-27 onward
+  uses the Income-tax Act, 2025 and Rules, 2026. "FY", "AY", "tax year", month-and-year ("March 2026") and "this/last year"
+  are all understood. The law search, the prompt and the answer note then use only that Act.
+- **Asks first when it matters.** An income-tax question about forms, sections, due dates, rates and similar, with no period
+  and no Act named, gets two buttons: *FY 2025-26 or earlier* and *Tax year 2026-27 onwards*. A bare "2026-27" also gets
+  them, because it could be an FY or an AY. Topics that differ by State (professional tax, minimum wages, shops and
+  establishments, labour welfare fund) ask "Which State?".
+- **Quoted fallback.** If the written answer fails the number check, the bot shows the source sentence that best answers
+  the question, word for word and cited, instead of refusing. "Not in the sources" answers still refuse.
+- **Prompt injection.** Sources and questions are treated as data (rule 9 in the prompt). Even if the model obeys an
+  injected instruction, the number check rejects any number that is not in a source. Only the period the user named
+  (for example "2025-26") may be repeated without a source.
+
 ## Official websites: our own search index (no API key)
 
 The bot keeps a local copy of the open official sites and searches it together with the knowledge files

@@ -9,3 +9,4 @@ chromadb==1.*
 rank-bm25==0.2.*
 pymupdf==1.*
 flashrank==0.2.*
+langgraph==1.3.*

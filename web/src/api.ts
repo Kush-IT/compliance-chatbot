@@ -6,11 +6,14 @@ export type StreamEvent =
   | { type: 'draft_reset' }
   | {
       type: 'final'
-      source: 'register' | 'documents' | 'web' | 'none'
+      source: 'register' | 'documents' | 'web' | 'clarify' | 'none'
       answer: string
       sources: Source[]
       reason?: string
       note?: string
+      notes?: string[]
+      options?: { label: string; append: string }[]
+      free_text?: boolean
     }
   | { type: 'error'; text: string }
 
