@@ -254,6 +254,25 @@ This writes `data/acceptance/acceptance-<date>.xlsx`:
 
 Accept v1.0 only when both gates say PASS.
 
+## Fine-tuning the model on Google Colab (optional)
+
+The bot runs Llama 3.2 3B because it answers in about 30 s on this PC. Qwen2.5 7B gave better answers in a test of
+18 questions, but took about twice as long. Fine-tuning teaches the 3B model to answer like a bigger teacher model
+(Qwen2.5 14B), using passages from our own documents. Facts still come from the documents at answer time; training
+only teaches the way to answer: pick the right source, cite it, copy numbers exactly, say NOT_FOUND when no source answers.
+
+1. Build the upload bundle (740 passages: all knowledge chunks plus 700 law sections, each with up to 3 look-alike
+   passages as distractors; about 10 minutes):
+   `python scripts/make_train_bundle.py` -> `data/finetune/finetune_bundle.zip`
+2. Open `notebooks/finetune_colab.ipynb` in Google Colab (File -> Upload notebook), pick a **T4 GPU** runtime,
+   run the cells in order and upload the zip when asked. Work is saved to Drive folder `compliance-finetune`.
+3. Download `compliance-llama3b.Q4_K_M.gguf` from that folder into `data/finetune/`, then
+   `python scripts/import_finetuned.py` -> Ollama model `compliance-llama3b`.
+4. Compare it before switching: run the acceptance questions with `LLM_MODEL=compliance-llama3b`.
+
+The 73 acceptance questions go into the bundle only so the notebook can drop look-alike training questions: they are
+the test and are never trained on. The bundle holds our document passages; uploading it puts them in your Google Drive.
+
 ## Live fallback to official websites (optional, Brave key)
 
 If the saved pages have nothing either and a Brave key is set, the bot searches official government
