@@ -35,7 +35,7 @@ def test_workbook_has_rows_dropdowns_and_gate_formulas(tmp_path):
     assert wb["Sign-off"]["B14"].value == "='Summary'!B31"
 
 
-def test_period_question_is_answered_for_the_current_tax_year():
+def test_period_question_is_answered_for_the_qa_sets_period():
     calls = []
 
     def fake_stream(q, rows):
@@ -53,5 +53,5 @@ def test_period_question_is_answered_for_the_current_tax_year():
         f = acceptance.ask_bot("Which form is the quarterly TDS statement on salary?", [])
     finally:
         pipeline.ask_stream = orig
-    assert calls[1] == "Which form is the quarterly TDS statement on salary for tax year 2026-27?"
+    assert calls[1] == "Which form is the quarterly TDS statement on salary for FY 2025-26?"
     assert f["answer"].startswith("[The bot first asked which period") and f["source"] == "documents"

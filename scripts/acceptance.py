@@ -57,8 +57,8 @@ def numbers(text: str) -> set[str]:
 
 
 def ask_bot(question: str, rows: list[dict]) -> dict:
-    """The final event of the chat page's flow. If the bot asks for the period first, answer for the current
-    tax year, as a user picking the second button would, and say so in the result."""
+    """The final event of the chat page's flow. If the bot asks for the period first, pick FY 2025-26 (the
+    Income-tax Act, 1961): the Q&A set's income-tax answers were written for that period. Say so in the result."""
     from app import pipeline
 
     def final_for(q: str) -> dict:
@@ -70,10 +70,9 @@ def ask_bot(question: str, rows: list[dict]) -> dict:
 
     final = final_for(question)
     if final["source"] == "clarify" and "period" in final["answer"]:
-        follow = question.rstrip("?") + final["options"][-1]["append"] + "?"
-        answered = final_for(follow)
-        answered["answer"] = (f"[The bot first asked which period; answered for '{final['options'][-1]['label']}']\n"
-                              + answered["answer"])
+        pick = final["options"][0]
+        answered = final_for(question.rstrip("?") + pick["append"] + "?")
+        answered["answer"] = f"[The bot first asked which period; answered for '{pick['label']}']\n" + answered["answer"]
         return answered
     return final
 
@@ -209,8 +208,8 @@ def _sheet_signoff(wb: Workbook, results: list[dict]):
         ("Example", "Q: When is GSTR-3B due for a monthly filer? Bot: 'Due on the 20th of the following month [1]' "
                     "-> Expert verdict: Correct; comment: (none). Bot: 'I could not find this' -> Wrong refusal; "
                     "comment: 'Register row #5 has it.'", FONT),
-        ("Note", "If the bot first asked for the period, the answer shown is for the current tax year (2026-27); "
-                 "the Bot answer cell says so.", FONT),
+        ("Note", "If the bot first asked for the period, the answer shown is for FY 2025-26 (Income-tax Act, 1961), "
+                 "the period the Q&A set was written for; the Bot answer cell says so.", FONT),
         (None, None, None),
         ("Release gates", "='Summary'!B31", BOLD),
         ("Gate 1: answer accuracy", "='Summary'!B17", FONT),
