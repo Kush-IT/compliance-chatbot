@@ -18,7 +18,9 @@ def test_form_keys():
 @pytest.mark.parametrize("question,row_id", [
     ("When is GSTR-3B due?", 6),
     ("gstr 3b due date for QRMP quarterly filers", 7),
-    ("GSTR-3B late fee", 8),
+    ("GSTR-3B late fee", 6),            # the per-return caps (Notification 19/2021)
+    ("GSTR-3B daily late fee", 8),
+    ("maximum late fee for a nil GSTR-3B", 6),
     ("AOC-4 due date", 36),
     ("DIR-3 KYC deadline", 41),
     ("professional tax", 67),
@@ -73,3 +75,27 @@ def test_real_register_smoke(engine):
               "EPF contribution payment due date": 50, "ESI payment due date": 57, "professional tax": 67}
     got = {q: answer_question(q, real, TODAY).row_id for q in expect}
     assert got == expect
+
+
+def test_register_follows_the_act_and_named_section():
+    from app.facts.matcher import row_regimes
+    from app.laws.catalog import IT_NEW, IT_OLD
+    assert row_regimes({"act": "IT Act 1961 (FY 2025-26 and earlier)"}) == {IT_OLD}
+    assert row_regimes({"act": "IT Act 1961 / IT Act 2025"}) == {IT_OLD, IT_NEW}
+    assert row_regimes({"act": "CGST Act 2017"}) == set()
+    rows = [{"id": 1, "area": "TDS / Income tax", "compliance": "Quarterly TDS statement", "form": "24Q / 26Q",
+             "act": "IT Act 1961 (FY 2025-26 and earlier)", "due_rule": "31 Jul", "valid_until_date": date(2026, 5, 31)},
+            {"id": 2, "area": "TDS / Income tax", "compliance": "Quarterly TDS statement", "form": "Form 138",
+             "act": "IT Act 2025 (TY 2026-27 onward)", "due_rule": "31 Jul"},
+            {"id": 3, "area": "TDS / Income tax", "compliance": "Challan-cum-statement (property)", "form": "26QB",
+             "act": "IT Act 1961 (FY 2025-26 and earlier)", "law_section": "IT Act 1961 s.194-IA",
+             "due_rule": "Within 30 days", "valid_until_date": date(2026, 3, 31)},
+            {"id": 4, "area": "TDS / Income tax", "compliance": "TDS deposit", "form": "Challan",
+             "act": "IT Act 1961 (FY 2025-26 and earlier)", "due_rule": "7th", "valid_until_date": date(2026, 3, 31)}]
+    q = "What are the due dates for quarterly TDS statements?"
+    assert answer_question(q, rows, TODAY, regime=IT_OLD).row_id == 1
+    assert answer_question(q, rows, TODAY, regime=IT_NEW).row_id == 2
+    a = answer_question(q, rows, TODAY, regime=IT_OLD)
+    assert "check the current rule" not in a.text  # an old rule is the right one for an old period
+    assert answer_question("Deposit deadline for TDS on property under section 194-IA?", rows, TODAY,
+                           regime=IT_OLD).row_id == 3

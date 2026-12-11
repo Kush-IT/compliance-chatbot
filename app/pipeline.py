@@ -141,9 +141,27 @@ class Reply:
     detail: dict = field(default_factory=dict)
 
 
-def register_is_close(reg) -> bool:
-    """Good enough to offer as "closest register entry": names the form or two words of the obligation."""
-    return bool(reg and reg.matched and (reg.form_hit or reg.name_hits >= 2))
+def register_is_close(reg, question: str = "", rows: list[dict] | None = None) -> bool:
+    """Good enough to offer as "closest register entry": names the form or two words of the obligation.
+    Not for a State topic ("minimum wage in Maharashtra") when the row is not about that State."""
+    if not (reg and reg.matched and (reg.form_hit or reg.name_hits >= 2)):
+        return False
+    from app.regime import STATE_TOPICS, named_state
+
+    state = named_state(question) if question and STATE_TOPICS.search(question) else None
+    if state and rows is not None:
+        row = next((r for r in rows if r["id"] == reg.row_id), {})
+        where = " ".join(str(row.get(k) or "") for k in ("jurisdiction", "compliance", "applicability")).lower()
+        return state.lower() in where
+    return True
+
+
+def named_regime(question: str) -> str | None:
+    """The Income-tax Act a question names ("under the 1961 Act"), if exactly one."""
+    from app.laws.catalog import IT_NEW, IT_OLD
+
+    regimes = {d.regime for d in named_laws(question)} & {IT_OLD, IT_NEW}
+    return regimes.pop() if len(regimes) == 1 else None
 
 
 def named_laws(question: str) -> list:
@@ -157,8 +175,12 @@ def named_laws(question: str) -> list:
 NAMED_ISSUANCE = re.compile(r"\b(?:notification|circular|order|instruction)s?\s*(?:no\.?\s*)?(\d{1,3}\s*/\s*\d{4})", re.I)
 
 
+CONDITION = re.compile(r"\bwhen\s+(can|may|could|is it (allowed|possible))\b", re.I)  # a condition, not a date
+
+
 def register_is_enough(question: str, reg, rows: list[dict] | None = None) -> bool:
-    if not (reg.matched and DEADLINE_WORDS.search(question) and (reg.form_hit or reg.score >= STRONG_SCORE)):
+    asks_deadline = DEADLINE_WORDS.search(CONDITION.sub("", question))
+    if not (reg.matched and asks_deadline and (reg.form_hit or reg.score >= STRONG_SCORE)):
         return False
     issued = [re.sub(r"\s", "", n) for n in NAMED_ISSUANCE.findall(question)]
     if issued and rows is not None:  # "under Notification 19/2021": only a row that cites it is enough

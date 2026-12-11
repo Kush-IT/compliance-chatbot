@@ -25,6 +25,9 @@ AREA_WORDS = {
 }
 FORM_WEIGHT, AREA_WEIGHT, FREQ_WEIGHT, DUE_WEIGHT, EXPIRED_PENALTY, MIN_SCORE = 10, 2, 2, 1, 3, 2
 DUE_WORDS = {"due", "deadline", "last", "when", "by"}
+PENALTY_WORDS = {"late", "fee", "fees", "penalty", "penalties", "fine", "interest"}
+MAX_PENALTY_HITS = 4
+OTHER_ACT = -100  # a row for the other Income-tax Act than the period asked about never wins
 NO_DUE = ("not in dataset", "not in knowledge files")
 
 
@@ -32,7 +35,16 @@ def _compact(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", text.lower())
 
 
+SYNONYMS = {"maximum": "max", "minimum": "min", "fees": "fee", "deposited": "deposit", "deducted": "deduct",
+            "daily": "day", "days": "day"}
+SECTION = re.compile(r"\b(?:section|sec\.?|s\.|u/s)\s*(\d{2,3}(?:[-\s]?[A-Z]{1,3})?)\b", re.I)
+SECTION_WEIGHT = 5
+
+
 def _stem(word: str) -> str:
+    word = SYNONYMS.get(word, word)
+    if len(word) > 6 and word.endswith("ed"):  # "deposited" ~ "deposit"
+        word = word[:-2]
     return word[:-1] if len(word) > 3 and word.endswith("s") else word
 
 
@@ -73,13 +85,25 @@ def is_expired(row: dict, today: date) -> bool:
     return bool(end and end < today)
 
 
-def score_row(question: str, row: dict, today: date) -> Match:
+def row_regimes(row: dict) -> set[str]:
+    """Which Income-tax Act a register row belongs to, from its "act" column ("IT Act 1961 / IT Act 2025" = both)."""
+    from app.laws.catalog import IT_NEW, IT_OLD
+
+    act = (row.get("act") or "").lower()
+    old, new = re.search(r"\bact,?\s*1961\b", act), re.search(r"\bact,?\s*2025\b", act)  # not "FY 2025-26"
+    return ({IT_OLD} if old else set()) | ({IT_NEW} if new else set())
+
+
+def score_row(question: str, row: dict, today: date, regime: str | None = None) -> Match:
     grams = question_grams(question)
     q_words = content_words(question)
     form_hit = bool(form_keys(row.get("form")) & grams)
     score = FORM_WEIGHT if form_hit else 0
     # Words that only repeat the form code (e.g. "GSTR-3B" in a compliance name) are already counted.
     name_words = content_words(row.get("compliance")) - content_words(row.get("form"))
+    asks_penalty = bool(set(_words(question)) & PENALTY_WORDS)
+    if asks_penalty:  # "late fee" is scored once, from the penalty column below, not again from the row's name
+        name_words -= {_stem(w) for w in PENALTY_WORDS}
     name_hits = len(q_words & name_words)
     score += name_hits
     due = (row.get("due_rule") or "").lower()
@@ -92,15 +116,31 @@ def score_row(question: str, row: dict, today: date) -> Match:
         score += FREQ_WEIGHT
     if q_words & {"month", "monthly"} and "month" in freq:
         score += FREQ_WEIGHT
-    if is_expired(row, today):
+    sections = {_compact(m) for m in SECTION.findall(question)}
+    if sections:  # "under section 194-IA" finds the row whose section column lists s.194-IA
+        where = _compact(" ".join(str(row.get(k) or "") for k in ("law_section", "applicability", "compliance")))
+        if any(sec in where for sec in sections):
+            score += SECTION_WEIGHT
+    penalty = (row.get("penalty") or "").lower()
+    if asks_penalty and penalty and not penalty.startswith(NO_DUE):
+        # "maximum late fee for a nil return" should find the row whose penalty column says "max ... nil Rs 500"
+        specific = (q_words & content_words(penalty)) - {_stem(w) for w in PENALTY_WORDS} - content_words(row.get("form"))
+        specific -= {w for w in specific if any(c.isdigit() for c in w)}  # "3b" of GSTR-3B is the form, not a detail
+        score += 1 + min(len(specific), MAX_PENALTY_HITS)
+    regimes = row_regimes(row)
+    if regime and regimes and regime not in regimes:
+        score += OTHER_ACT
+    elif is_expired(row, today) and not (regime and regime in regimes):  # an old rule is right for an old period
         score -= EXPIRED_PENALTY
     return Match(row, score, form_hit, name_hits)
 
 
-def find_matches(question: str, rows: list[dict], today: date | None = None, limit: int = 4) -> list[Match]:
-    """Best matches first; empty when nothing clears the minimum score."""
+def find_matches(question: str, rows: list[dict], today: date | None = None, limit: int = 4,
+                 regime: str | None = None) -> list[Match]:
+    """Best matches first; empty when nothing clears the minimum score. With a regime (the Income-tax Act of the
+    period asked about), rows of the other Act are left out."""
     today = today or date.today()
-    scored = [score_row(question, r, today) for r in rows]
+    scored = [score_row(question, r, today, regime) for r in rows]
     scored = [m for m in scored if m.score >= MIN_SCORE]
     scored.sort(key=lambda m: (-m.score, m.row["id"]))
     if not scored:

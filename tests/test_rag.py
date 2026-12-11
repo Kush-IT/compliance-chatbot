@@ -133,3 +133,33 @@ def test_quote_needs_topic_words_not_just_a_date():
             "September, 2026 is announced today.")
     hits = [Hit(Chunk("a#0", text, {"doc": "a", "source": "EPFO", "link": None, "date": "x"}), 0, 0.7, 0)]
     assert quote_answer("What is the EPFO wage ceiling from 17 September 2026?", hits, score_fn=lambda q, ss: [0.99] * len(ss)) is None
+
+
+def test_answer_stuck_in_a_loop_fails_the_check():
+    from app.rag.chunker import Chunk
+    from app.rag.retrieve import Hit
+    hits = [Hit(Chunk("a#0", "Title\nForm 27Q: sections 193 to 196D, non-residents.", {"doc": "a"}), 0, 0.7, 0)]
+    loop = "Form 27Q is used [1], as per section 193 to 196D, and section 196D for non-residents, " * 3
+    assert rag.grounded(loop, hits) == (False, "the answer repeats itself")
+    assert rag.grounded("Form 27Q is used for non-residents [1].", hits)[0]
+
+
+def test_prompt_carries_todays_date():
+    from datetime import date
+    assert f"Note: Today is {date.today():%d %B %Y}." in rag.build_prompt("q", [])
+
+
+def test_quote_after_not_found_needs_the_named_section():
+    from app.rag.quote import named_codes, quote_answer
+    from app.rag.chunker import Chunk
+    from app.rag.retrieve import Hit
+    assert named_codes("What is the penalty under section 271H?") == {"271h"}
+    assert "gstr9c" in named_codes("Who files GSTR-9C?")
+    text = ("Fees > Penalty under section 271H\nUnder section 271H the Assessing Officer may levy a penalty of at least "
+            "Rs 10,000 and up to Rs 1,00,000 for a late statement.\nThe fee under section 234E is Rs 200 a day for a late statement.")
+    hits = [Hit(Chunk("a#0", text, {"doc": "a", "source": "Fees", "link": None, "date": "x"}), 0, 0.7, 0)]
+    score = lambda q, ss: [0.9] * len(ss)
+    a = quote_answer("What is the penalty amount under section 271H?", hits, score_fn=score, need_code=True)
+    assert a and "271H" in a.text and "234E" not in a.text
+    assert quote_answer("What is the penalty for a late statement?", hits, score_fn=score, need_code=True) is None
+    assert quote_answer("What is the GST rate on mobile phones?", hits, score_fn=score, need_code=True) is None

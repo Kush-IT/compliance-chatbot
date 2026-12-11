@@ -52,7 +52,7 @@ def relief_line(row: dict, today: date) -> str | None:
     return f"Relief: {relief}" + (f" (circular: {row['circular']})" if row.get("circular") else "")
 
 
-def render(row: dict, today: date) -> str:
+def render(row: dict, today: date, old_period: bool = False) -> str:
     title = row["compliance"] + (f" ({row['form']})" if row.get("form") else "")
     lines = [f"{title}: {row.get('act') or row.get('area')}"]
     due = row.get("due_rule")
@@ -69,7 +69,7 @@ def render(row: dict, today: date) -> str:
         lines.append(f"Applies to: {row['applicability']}")
     if row.get("jurisdiction") and row["jurisdiction"] != "All India":
         lines.append(f"Where: {row['jurisdiction']}")
-    if is_expired(row, today):
+    if is_expired(row, today) and not old_period:
         lines.append(f"Note: this rule applied until {_fmt(row['valid_until_date'])}; check the current rule.")
     note = status_note(row.get("status"))
     if note:
@@ -80,9 +80,11 @@ def render(row: dict, today: date) -> str:
     return "\n".join(lines)
 
 
-def answer_question(question: str, rows: list[dict], today: date | None = None) -> Answer:
+def answer_question(question: str, rows: list[dict], today: date | None = None, regime: str | None = None) -> Answer:
+    from app.facts.matcher import row_regimes
+
     today = today or date.today()
-    matches = find_matches(question, rows, today)
+    matches = find_matches(question, rows, today, regime=regime)
     if not matches:
         return Answer(False, "The compliance register has no entry that matches this question.")
     best = matches[0].row
@@ -93,7 +95,7 @@ def answer_question(question: str, rows: list[dict], today: date | None = None) 
         {"id": r["id"], "compliance": r["compliance"], "form": r.get("form"), "old_rule": is_expired(r, today)}
         for r in others[:4]
     ]
-    text = render(best, today)
+    text = render(best, today, old_period=bool(regime and regime in row_regimes(best)))
     if related:
         text += "\nRelated: " + "; ".join(
             f"#{r['id']} {r['compliance']}" + (f" ({r['form']})" if r["form"] else "")

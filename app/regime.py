@@ -25,6 +25,7 @@ INCOME_TAX = re.compile(r"\b(income[-\s]?tax|itr|tds|tcs|tax\s+year|assessment\s
                         r"|advance\s+tax|tax\s+audit|return\s+of\s+income|tax\s+deducted|deductor|assessee|cbdt)\b", re.I)
 # Questions whose answer differs between the Acts (forms, sections, returns, fees, rates, due dates).
 DIFFERS = re.compile(r"\b(forms?|sections?|rules?|returns?|itr|fees?|penalt(y|ies)|rates?|slabs?|deductions?|due|deadline"
+                     r"|deposit(ed)?|deduct(ed)?"
                      r"|last\s+date|fil(e|ing)|audit|statements?|interest|limit|threshold)\b", re.I)
 ABOUT_TRANSITION = re.compile(r"\b(which\s+act|transition|new\s+act|old\s+act|1961|2025\s+act|act,?\s+2025|s\.?\s*536"
                               r"|replace[sd]?|come\s+into\s+force)\b", re.I)

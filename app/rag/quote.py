@@ -16,14 +16,17 @@ QUOTED_NOTE = "The written answer did not pass the number check, so the exact wo
 
 
 def candidate_sentences(hits: list[Hit]) -> list[tuple[int, str]]:
+    from app.rag.answer import NON_ANSWER
+
     out = []
     for n, h in enumerate(hits, 1):
-        body = " ".join(h.chunk.text.splitlines()[1:])  # drop the title line; join PDF line breaks
-        body = re.sub(r"\s+", " ", body)
-        for sent in SPLIT.split(body):
-            sent = sent.strip(" -")
-            if MIN_CHARS <= len(sent) <= MAX_CHARS:
-                out.append((n, sent))
+        # Drop the title line. A bullet ("- ...") starts a new piece; other line breaks are PDF wrapping.
+        body = re.sub(r"\n\s*-\s+", "\n\u2022 ", "\n".join(h.chunk.text.splitlines()[1:]))
+        for piece in body.split("\n\u2022 "):
+            for sent in SPLIT.split(re.sub(r"\s+", " ", piece)):
+                sent = sent.strip(" -\u2022")
+                if MIN_CHARS <= len(sent) <= MAX_CHARS and not NON_ANSWER.search(sent):
+                    out.append((n, sent))
     return out
 
 
@@ -32,9 +35,28 @@ def topic_words(text: str) -> set[str]:
     return {w.rstrip("s") for w in _words(text) if not MONTHS.match(w)}
 
 
-def quote_answer(question: str, hits: list[Hit], score_fn=None) -> RagAnswer | None:
+CODE = re.compile(r"\b(?:section|sec\.?|s\.|u/s|rule|form)\s*(\d{1,3}[A-Z]{0,3}(?:-[A-Z]{1,3})?)\b"
+                  r"|\b([A-Z]{2,6}-?\d{1,2}[A-Z]?)\b", re.I)
+
+
+def named_codes(question: str) -> set[str]:
+    """Sections and form codes the question names: "section 271H" -> {"271h"}, "GSTR-9C" -> {"gstr9c"}."""
+    return {re.sub(r"[^a-z0-9]", "", (a or b).lower()) for a, b in CODE.findall(question)}
+
+
+def _has_code(sentence: str, codes: set[str]) -> bool:
+    found = {re.sub(r"[^a-z0-9]", "", (a or b).lower()) for a, b in CODE.findall(sentence)}
+    return bool(found & codes)
+
+
+def quote_answer(question: str, hits: list[Hit], score_fn=None, need_code: bool = False) -> RagAnswer | None:
+    """need_code: only quote a sentence that names the same section or form as the question (used when the model
+    said "not found" although a passage is about exactly what was asked)."""
     asked = topic_words(question)
     cands = [(n, s) for n, s in candidate_sentences(hits) if len(asked & topic_words(s)) >= MIN_SHARED]
+    if need_code:
+        codes = named_codes(question)
+        cands = [(n, s) for n, s in cands if codes and _has_code(s, codes)]
     if not cands:
         return None
     scores = (score_fn or rerank.scores)(question, [s for _, s in cands])
@@ -42,5 +64,7 @@ def quote_answer(question: str, hits: list[Hit], score_fn=None) -> RagAnswer | N
     if best < MIN_SCORE:
         return None
     text = f'The source says: "{sent}" [{n}]'
-    return RagAnswer(True, text, source_list(hits, {n}), reason="quoted: the written answer failed the number check",
+    why = "quoted: the model found no answer, but this source names the section asked about" if need_code \
+        else "quoted: the written answer failed the number check"
+    return RagAnswer(True, text, source_list(hits, {n}), reason=why,
                      passages=[{"n": n, "link": hits[n - 1].chunk.meta.get("link"), "text": hits[n - 1].chunk.text}])

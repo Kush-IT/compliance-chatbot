@@ -65,7 +65,9 @@ def register(state: State) -> State:
     write = get_stream_writer()
     write({"type": "status", "text": "Checking the compliance register"})
     q, rows = state["question"], state["rows"]
-    reg = answer_question(q, rows) if rows else None
+    p = state.get("period")
+    regime = p.regime if p else pipeline.named_regime(q)
+    reg = answer_question(q, rows, regime=regime) if rows else None
     if reg and pipeline.register_is_enough(q, reg, rows):
         p = state.get("period")
         text = (f"For {p.label}: the {p.act} apply.\n" if p and reg_is_income_tax(reg, rows) else "") + reg.text
@@ -110,10 +112,14 @@ def check(state: State) -> State:
     doc = state.get("doc")
     if doc is None:
         doc = rag.finish(state.get("reply") or "", state["hits"], state["question"])
-    if not doc.found and doc.reason.startswith("failed grounding") and state.get("hits"):
+    if not doc.found and state.get("hits"):
         from app.rag.quote import quote_answer
 
-        quoted = quote_answer(state["question"], state["hits"])
+        quoted = None
+        if doc.reason.startswith("failed grounding"):
+            quoted = quote_answer(state["question"], state["hits"])
+        elif doc.reason.startswith("model said"):  # only a sentence naming the exact section or form asked about
+            quoted = quote_answer(state["question"], state["hits"], need_code=True)
         if quoted:
             return {"doc": quoted, "quoted": True}
     return {"doc": doc, "quoted": False}
@@ -124,7 +130,9 @@ def answered(state: State) -> State:
 
     q, doc = state["question"], state["doc"]
     extra = {"reason": doc.reason} if state.get("quoted") else {}
-    notes = _notes(state, QUOTED_NOTE if state.get("quoted") else "")
+    quoted_note = ("The model did not write an answer, so the exact words of the source that names this section are shown."
+                   if "names the section" in doc.reason else QUOTED_NOTE)
+    notes = _notes(state, quoted_note if state.get("quoted") else "")
     label = pipeline.web_label(doc.sources)
     if label:
         if label == pipeline.WEB_LABEL and state["deps"].get("on_web_answer"):  # approved pages need no second review
@@ -152,7 +160,7 @@ def live_web(state: State) -> State:
 
 def fallback(state: State) -> State:
     reg, rows, doc = state.get("reg"), state["rows"], state["doc"]
-    if pipeline.register_is_close(reg):
+    if pipeline.register_is_close(reg, state["question"], rows):
         return {"final": _final("register", "Not in the knowledge files; closest register entry:\n" + reg.text,
                                 pipeline._register_sources(reg, rows), row_id=reg.row_id, reason=doc.reason)}
     return {"final": _final("none", doc.text, [], reason=doc.reason)}
