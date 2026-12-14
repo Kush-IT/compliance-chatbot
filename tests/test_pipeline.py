@@ -1,4 +1,5 @@
 from app import pipeline
+from app.not_found import not_found_reply
 from app.rag.answer import NOT_FOUND_TEXT, RagAnswer
 
 
@@ -31,7 +32,7 @@ def test_state_dependent_question_asks_for_the_state(rows):
 
 def test_nothing_found(rows):
     r = pipeline.ask("What is the capital of France?", rows, rag_answer=_rag(False))
-    assert r.source == "none" and r.text == NOT_FOUND_TEXT
+    assert r.source == "none" and r.text == not_found_reply("What is the capital of France?")
 
 
 def _stream(found, text="From docs [1]."):
@@ -55,7 +56,7 @@ def test_stream_documents_sends_drafts_then_checked_answer(rows):
 
 def test_stream_failed_check_replaces_draft(rows):
     events = list(pipeline.ask_stream("What is the capital of France?", rows, rag_stream=_stream(False)))
-    assert events[-1]["source"] == "none" and events[-1]["answer"] == NOT_FOUND_TEXT
+    assert events[-1]["source"] == "none" and events[-1]["answer"] == not_found_reply("What is the capital of France?")
 
 
 def test_no_irrelevant_register_fallback(rows):

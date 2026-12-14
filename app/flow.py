@@ -24,6 +24,7 @@ from langgraph.graph import END, START, StateGraph
 from app import pipeline
 from app.facts.answer import answer_question
 from app.rag import answer as rag
+from app.not_found import not_found_reply
 from app.rag.answer import NOT_FOUND_TEXT, RagAnswer
 from app.regime import Period, detect_period, is_income_tax, period_question, state_question
 
@@ -163,7 +164,7 @@ def fallback(state: State) -> State:
     if pipeline.register_is_close(reg, state["question"], rows):
         return {"final": _final("register", "Not in the knowledge files; closest register entry:\n" + reg.text,
                                 pipeline._register_sources(reg, rows), row_id=reg.row_id, reason=doc.reason)}
-    return {"final": _final("none", doc.text, [], reason=doc.reason)}
+    return {"final": _final("none", not_found_reply(state["question"]), [], reason=doc.reason)}
 
 
 # --- edges -------------------------------------------------------------------------------------------------

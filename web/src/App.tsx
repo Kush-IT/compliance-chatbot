@@ -25,7 +25,7 @@ const SOURCE_LABEL = {
   documents: 'Official documents',
   web: 'Official website (live, not reviewed)',
   clarify: 'One question first',
-  none: 'Not found',
+  none: 'No verified answer',
 }
 
 /** Show text with [n] citation markers as small links to the matching source. */
