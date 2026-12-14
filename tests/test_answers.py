@@ -131,3 +131,10 @@ def test_whole_name_beats_a_shared_word():
             {"id": 2, "area": "Companies Act / ROC", "compliance": "Return of deposits", "form": "DPT-3", "due_rule": "30 June"}]
     assert answer_question("What is the due date for the return of deposits?", rows, TODAY).row_id == 2
     assert answer_question("When must TDS be deposited?", rows, TODAY).row_id == 1
+
+
+def test_form_code_written_with_the_word_form():
+    from app.facts.matcher import question_grams
+    assert "msme1" in question_grams("When is MSME Form 1 due?")
+    assert "msme1" in question_grams("MSME Form I due date")
+    assert "gstr3b" in question_grams("gstr 3b due")

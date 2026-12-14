@@ -64,7 +64,10 @@ def form_keys(form: str | None) -> set[str]:
 
 def question_grams(question: str) -> set[str]:
     words = _words(question)
-    grams = set(words)
+    # "MSME Form 1" / "MSME Form I" = MSME-1: also join the code without the word "form" (roman "i" = 1)
+    plain = [("1" if w == "i" and i and words[i - 1] == "form" else w) for i, w in enumerate(words)]
+    plain = [w for w in plain if w != "form"]
+    grams = set(words) | {"".join(plain[i:i + 2]) for i in range(len(plain) - 1)}
     for n in (2, 3):
         grams |= {"".join(words[i:i + n]) for i in range(len(words) - n + 1)}
     return grams
