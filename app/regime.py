@@ -36,6 +36,10 @@ STATES = ["Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh
           "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Delhi", "Jammu and Kashmir", "Ladakh",
           "Puducherry", "Chandigarh", "Andaman and Nicobar", "Lakshadweep", "Dadra and Nagar Haveli", "Daman and Diu",
           "Mumbai", "Bengaluru", "Bangalore", "Chennai", "Kolkata", "Hyderabad", "Pune", "Ahmedabad"]
+WAGE_STATES = {"Gujarat"}  # States whose minimum wage circulars are in the knowledge files
+STATE_RATES = re.compile(r"\bstate\s+rates?\b", re.I)
+CITY_STATE = {"Mumbai": "Maharashtra", "Pune": "Maharashtra", "Ahmedabad": "Gujarat", "Bengaluru": "Karnataka",
+              "Bangalore": "Karnataka", "Chennai": "Tamil Nadu", "Kolkata": "West Bengal", "Hyderabad": "Telangana"}
 CENTRAL_SPHERE = re.compile(r"\b(central\s+(sphere|government\s+rates?)|central\s+minimum|vda)\b", re.I)
 STATE_TOPICS = re.compile(r"\b(professional\s+tax|minimum\s+wages?|shops?\s+(and|&)\s+establishments?"
                           r"|labour\s+welfare\s+fund|stamp\s+duty|state\s+holidays?|leave\s+rules)\b", re.I)
@@ -118,15 +122,31 @@ def named_state(question: str) -> str | None:
     return next((s for s in STATES if re.search(r"\b" + re.escape(s.lower()) + r"\b", q)), None)
 
 
+def state_rates_missing(question: str) -> bool:
+    """A State's own minimum wage rates were asked for, and that State's circulars are not in the sources."""
+    if not (re.search(r"minimum\s+wage", question, re.I) and STATE_RATES.search(question)):
+        return False
+    place = named_state(question)
+    return CITY_STATE.get(place, place) not in WAGE_STATES and not re.search(r"\bgujarat\b", question, re.I)
+
+
 def state_question(question: str) -> dict | None:
     """S5-3: a topic that differs by State, with no State named -> ask."""
     m = STATE_TOPICS.search(question)
-    if not m or named_state(question) or CENTRAL_SPHERE.search(question):
+    if not m or CENTRAL_SPHERE.search(question) or STATE_RATES.search(question):
+        return None
+    place = named_state(question)
+    if re.match(r"minimum\s+wage", m.group(0), re.I):  # the Centre also sets minimum wages, for its own sphere
+        state = CITY_STATE.get(place, place)
+        states = [state] if state else ["Maharashtra", "Gujarat", "Karnataka", "Tamil Nadu", "Delhi"]
+        options = [{"label": "Central sphere", "append": " (Central sphere)"}] + \
+                  [{"label": f"{s} State rates", "append": f" ({s} State rates)" if place else f" in {s} (State rates)"}
+                   for s in states]
+        return {"text": "Minimum wages are set by the Central Government for its sphere (for example railways, mines, "
+                        "ports and Central undertakings) and by each State for the rest. Which applies?",
+                "options": options, "free_text": True}
+    if place:
         return None
     options = [{"label": s, "append": f" in {s}"} for s in ("Maharashtra", "Gujarat", "Karnataka", "Tamil Nadu", "Delhi")]
-    if re.match(r"minimum\s+wage", m.group(0), re.I):  # the Centre also sets minimum wages, for its own sphere
-        options.insert(0, {"label": "Central sphere", "append": " (Central sphere)"})
-        text = "Minimum wages are set by the Central Government for its sphere and by each State for the rest. Which applies?"
-    else:
-        text = f"{m.group(0)[0].upper() + m.group(0)[1:]} differs from State to State. Which State is this for?"
-    return {"text": text, "options": options, "free_text": True}
+    return {"text": f"{m.group(0)[0].upper() + m.group(0)[1:]} differs from State to State. Which State is this for?",
+            "options": options, "free_text": True}

@@ -1,5 +1,6 @@
 """Template answers from the facts store. No LLM call, so they are instant and exact."""
 from dataclasses import dataclass, field
+import re
 from datetime import date
 
 from app.facts.matcher import find_matches, is_expired
@@ -56,8 +57,9 @@ def render(row: dict, today: date, old_period: bool = False) -> str:
     title = row["compliance"] + (f" ({row['form']})" if row.get("form") else "")
     lines = [f"{title}: {row.get('act') or row.get('area')}"]
     due = row.get("due_rule")
-    if _held(due):
-        lines.append(f"Due: {due}")
+    if _held(due):  # a rates row (minimum wages) holds rates, not a deadline, in this column
+        label = "Rates" if re.match(r"\s*minimum rates", due, re.I) else "Due"
+        lines.append(f"{label}: {due}")
     elif due:  # the register marks it as not collected yet
         lines.append("Due: no verified due date in the register yet.")
     relief = relief_line(row, today)

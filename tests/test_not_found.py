@@ -41,3 +41,12 @@ def test_minimum_wage_clarify_offers_central_sphere():
     assert q["options"][0]["label"] == "Central sphere"
     assert state_question("central minimum wage for construction") is None
     assert state_question("professional tax rate")["options"][0]["label"] == "Maharashtra"
+
+
+def test_minimum_wage_asks_central_or_state_even_with_a_city():
+    from app.regime import state_question, state_rates_missing
+    q = state_question("minimum wage for sweeping in Pune")
+    assert [o["label"] for o in q["options"]] == ["Central sphere", "Maharashtra State rates"]
+    assert state_question("minimum wage for sweeping in Pune (Central sphere)") is None
+    assert state_rates_missing("minimum wage for sweeping in Pune (Maharashtra State rates)")
+    assert not state_rates_missing("minimum wage for sweeping in Pune (Central sphere)")

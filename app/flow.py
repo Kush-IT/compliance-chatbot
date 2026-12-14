@@ -24,9 +24,10 @@ from langgraph.graph import END, START, StateGraph
 from app import pipeline
 from app.facts.answer import answer_question
 from app.rag import answer as rag
+from app import min_wages
 from app.not_found import not_found_reply
 from app.rag.answer import NOT_FOUND_TEXT, RagAnswer
-from app.regime import Period, detect_period, is_income_tax, period_question, state_question
+from app.regime import Period, detect_period, is_income_tax, period_question, state_question, state_rates_missing, STATE_RATES
 
 
 class State(TypedDict, total=False):
@@ -59,6 +60,14 @@ def clarify(state: State) -> State:
     ask = state_question(q) or period_question(q)
     if ask:
         return {"final": _final("clarify", ask["text"], [], options=ask["options"], free_text=ask.get("free_text", False))}
+    if state_rates_missing(q):  # the Central rates in the documents must not be passed off as a State's rates
+        return {"final": _final("none", not_found_reply(q), [], reason="State minimum wage rates not in the sources")}
+    wage = min_wages.answer(q)  # Central sphere rates: exact figures from the order's table
+    if wage:
+        return {"final": _final("documents", wage, [min_wages.SOURCE], reason="Central sphere minimum wage table")}
+    wage = min_wages.gujarat_answer(q) if STATE_RATES.search(q) or not state_question(q) else None
+    if wage:
+        return {"final": _final("documents", wage, [min_wages.GJ_SOURCE], reason="Gujarat minimum wage circulars")}
     return {"period": detect_period(q)}
 
 
