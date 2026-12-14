@@ -230,3 +230,34 @@ def state_answer(question: str) -> tuple[str, list[dict]] | None:
     source = {"n": 1, "doc": "app/data/state_wages.json", "title": f"{name}: {d['notification']}",
               "link": d["link"], "date": d["period"], "as_of": "compiled 14 Dec 2026", "reviewed": False}
     return "\n".join(lines), [source]
+
+
+def central_fallback(question: str, state: str) -> str:
+    """For a State whose own rates are not in the sources: the Central sphere rates, labelled as such."""
+    area, place = area_of(question)
+    where = f"Area {area}" + (f" ({place})" if place else "") if area else None
+    head = [f"{state}'s own minimum wage rates are not in my sources. For reference, these are the Central sphere "
+            f"rates from {EFFECTIVE} [1].",
+            f"Important: Central rates apply only to Central sphere employers (for example railways, mines, ports, "
+            f"airports and Central Government undertakings). Other employers in {state} must pay at least the rate in "
+            f"{state}'s own notification, published by its Labour Department.", ""]
+    if employment_of(question):  # a specific employment: the full Central answer for it
+        body = answer(question + " (central)") or ""
+        body = body.split("\n\n", 1)[1] if "\n\n" in body else body
+        return "\n".join(head) + "\n" + body.split("\n\nThese rates apply only")[0]
+    lines = ["Central sphere minimum wage per day (basic + VDA)" + (f", {where}" if where else "") + ":"]
+    areas = [area] if area else ["A", "B", "C"]
+    skill = skill_of(question)
+    for emp in ("Agriculture", next(k for k in RATES if k.startswith("Construction"))):
+        short = emp.split(" (")[0]
+        for i in ([skill] if skill is not None else range(4)):
+            vals = "; ".join((f"Area {a}: " if not area else "") + _rs(sum(RATES[emp][a][i])) for a in areas)
+            lines.append(f"• {short}, {SKILLS[i].lower()}: {vals}")
+    for emp in ("Sweeping and cleaning", "Watch and ward without arms", "Watch and ward with arms"):
+        vals = "; ".join((f"Area {a}: " if not area else "") + _rs(sum(FLAT[emp][a])) for a in areas)
+        lines.append(f"• {emp}: {vals}")
+    if not area:
+        lines += ["", "Area A covers the largest cities (for example Delhi, Mumbai, Kolkata, Pune, Hyderabad, Chennai); "
+                      "Area B covers cities such as Surat, Jaipur, Indore and Nashik; Area C is every other area."]
+    lines += ["", "For one type of work, name it (for example: unskilled construction worker in Kolkata)."]
+    return "\n".join(head + lines)

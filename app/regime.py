@@ -141,6 +141,12 @@ def state_rates_missing(question: str) -> bool:
     return CITY_STATE.get(place, place) not in WAGE_STATES
 
 
+def missing_wage_state(question: str) -> str:
+    """The State named in a minimum wage question (a city gives its State), for the reply's wording."""
+    place = named_state(question)
+    return CITY_STATE.get(place, place) or "This State"
+
+
 def state_question(question: str) -> dict | None:
     """S5-3: a topic that differs by State, with no State named -> ask."""
     m = STATE_TOPICS.search(question)

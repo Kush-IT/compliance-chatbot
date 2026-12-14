@@ -48,3 +48,13 @@ def test_states_without_rates_still_refused():
     assert not state_rates_missing("minimum wage in Patna (Bihar State rates)")
     q = state_question("minimum wage in Shillong")
     assert [o["label"] for o in q["options"]] == ["Central sphere", "Meghalaya State rates"]
+
+
+def test_missing_state_shows_central_rates_labelled():
+    from app.min_wages import central_fallback
+    a = central_fallback("minimum wage in Kolkata (West Bengal State rates)", "West Bengal")
+    assert "West Bengal's own minimum wage rates are not in my sources" in a
+    assert "Central sphere" in a and "Area A (Kolkata)" in a and "Rs 840" in a
+    assert "must pay at least the rate in West Bengal's own notification" in a
+    one = central_fallback("minimum wage for unskilled construction worker in Kolkata (West Bengal State rates)", "West Bengal")
+    assert "Unskilled: Rs 840" in one and "Highly skilled" not in one
