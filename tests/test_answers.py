@@ -138,3 +138,16 @@ def test_form_code_written_with_the_word_form():
     assert "msme1" in question_grams("When is MSME Form 1 due?")
     assert "msme1" in question_grams("MSME Form I due date")
     assert "gstr3b" in question_grams("gstr 3b due")
+
+
+def test_roman_numeral_forms_and_name_fit_tie_break():
+    from app.facts.matcher import form_keys
+    assert {"formxiii", "formxiv"} <= form_keys("Form XIII / XIV")
+    assert form_keys("Form I (registration)") == set()  # stays apart from "MSME Form I"
+    rows = [{"id": 1, "area": "GST", "compliance": "Annual return", "form": "GSTR-9", "due_rule": "31 December"},
+            {"id": 2, "area": "EPF, ESI and labour", "compliance": "Contract labour – principal employer annual return",
+             "form": "Form IX", "due_rule": "By 1 February each year"},
+            {"id": 3, "area": "EPF, ESI and labour", "compliance": "Contract labour – contractor half-yearly return",
+             "form": "Form XIX", "due_rule": "By 30 January and 30 July"}]
+    assert answer_question("principal employer annual return due date", rows, TODAY).row_id == 2
+    assert answer_question("Form XIX due date", rows, TODAY).row_id == 3

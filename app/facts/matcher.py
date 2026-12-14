@@ -10,6 +10,8 @@ from datetime import date
 
 FORM_CODE = re.compile(r"[A-Za-z]{2,6}[- ]?\d+[A-Za-z]{0,3}\b|\b\d+[A-Za-z]{1,3}\b")
 WORD_FORMS = {"iff", "ecr", "itr", "tan", "xbrl"}
+# Labour-code forms use roman numerals: "Form XIX", "Form XIII / XIV". Two letters or more, so "Form I" (MSME Form I) stays apart.
+ROMAN_FORM = re.compile(r"(?:\bform\s+|/\s*)([ivxl]{2,6})\b", re.I)
 STOP = {
     "a", "an", "the", "of", "for", "to", "in", "on", "and", "or", "is", "are", "what", "when", "which",
     "who", "how", "do", "does", "i", "we", "my", "our", "it", "be", "by", "with", "under", "about",
@@ -59,6 +61,7 @@ def form_keys(form: str | None) -> set[str]:
         return set()
     keys = {_compact(m) for m in FORM_CODE.findall(form)}
     keys |= {w for w in _words(form) if w in WORD_FORMS}
+    keys |= {"form" + m.lower() for m in ROMAN_FORM.findall(form)}
     return {k for k in keys if len(k) >= 3}
 
 
@@ -156,7 +159,7 @@ def find_matches(question: str, rows: list[dict], today: date | None = None, lim
     today = today or date.today()
     scored = [score_row(question, r, today, regime) for r in rows]
     scored = [m for m in scored if m.score >= MIN_SCORE]
-    scored.sort(key=lambda m: (-m.score, m.row["id"]))
+    scored.sort(key=lambda m: (-m.score, -m.name_hits, m.row["id"]))  # on a tie, the row whose name fits best
     if not scored:
         return []
     best = scored[0]
