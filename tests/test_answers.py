@@ -124,3 +124,10 @@ def test_penalty_words_do_not_double_count_the_name():
             {"id": 2, "area": "TDS / Income tax", "compliance": "Tax audit report", "form": "Form 26",
              "act": "IT Act 1961 / IT Act 2025", "penalty": "Fee Rs 75,000 for a delay up to one month"}]
     assert answer_question("What is the penalty for not getting a tax audit done?", rows, TODAY).row_id == 2
+
+
+def test_whole_name_beats_a_shared_word():
+    rows = [{"id": 1, "area": "TDS / Income tax", "compliance": "TDS deposit", "form": "Challan", "due_rule": "7th"},
+            {"id": 2, "area": "Companies Act / ROC", "compliance": "Return of deposits", "form": "DPT-3", "due_rule": "30 June"}]
+    assert answer_question("What is the due date for the return of deposits?", rows, TODAY).row_id == 2
+    assert answer_question("When must TDS be deposited?", rows, TODAY).row_id == 1

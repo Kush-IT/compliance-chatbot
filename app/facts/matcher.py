@@ -24,6 +24,7 @@ AREA_WORDS = {
     "Companies Act / ROC": {"roc", "mca", "company", "companies", "director", "directors", "board", "agm"},
     "EPF, ESI and labour": {"epf", "pf", "esi", "esic", "labour", "provident", "wages", "wage", "gratuity", "employee", "employees"},
 }
+WHOLE_NAME_WEIGHT = 2
 FORM_WEIGHT, AREA_WEIGHT, FREQ_WEIGHT, DUE_WEIGHT, EXPIRED_PENALTY, MIN_SCORE = 10, 2, 2, 1, 3, 2
 DUE_WORDS = {"due", "deadline", "last", "when", "by"}
 PENALTY_WORDS = {"late", "fee", "fees", "penalty", "penalties", "fine", "interest"}
@@ -113,6 +114,8 @@ def score_row(question: str, row: dict, today: date, regime: str | None = None) 
         names -= {_stem(w) for w in PENALTY_WORDS}
     name_hits = len(q_words & names)
     score += name_hits
+    if names and names <= q_words:  # the question names the whole obligation ("return of deposits")
+        score += WHOLE_NAME_WEIGHT
     due = (row.get("due_rule") or "").lower()
     if set(_words(question)) & DUE_WORDS and due and not due.startswith(NO_DUE):
         score += DUE_WEIGHT
