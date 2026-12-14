@@ -116,8 +116,8 @@ function Rating({ turn, onRated }: { turn: Turn; onRated: (r: 1 | -1) => void })
   )
 }
 
-function TurnView({ turn, onRated, now, onAsk, last }: {
-  turn: Turn; onRated: (r: 1 | -1) => void; now: number; onAsk: (q: string) => void; last: boolean
+function TurnView({ turn, onRated, onAsk, last }: {
+  turn: Turn; onRated: (r: 1 | -1) => void; onAsk: (q: string) => void; last: boolean
 }) {
   return (
     <div className="turn">
@@ -154,7 +154,7 @@ function TurnView({ turn, onRated, now, onAsk, last }: {
         ) : (
           <>
             <div className="status">
-              <span className="spinner" /> {turn.status || 'Working'}… {Math.floor((now - turn.started) / 1000)} s
+              <span className="spinner" /> Searching…
             </div>
             {turn.draft && (
               <div className="draft">
@@ -172,16 +172,9 @@ function TurnView({ turn, onRated, now, onAsk, last }: {
 export default function App() {
   const [turns, setTurns] = useState<Turn[]>([])
   const [input, setInput] = useState('')
-  const [now, setNow] = useState(Date.now())
   const abortRef = useRef<AbortController | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
   const busy = turns.some((t) => !t.final && !t.error)
-
-  useEffect(() => {
-    if (!busy) return
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [busy])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" })
@@ -239,7 +232,7 @@ export default function App() {
           </div>
         )}
         {turns.map((t, i) => (
-          <TurnView key={t.id} turn={t} now={now} onAsk={ask} last={i === turns.length - 1}
+          <TurnView key={t.id} turn={t} onAsk={ask} last={i === turns.length - 1}
             onRated={(r) => update(t.id, () => ({ rated: r }))} />
         ))}
         <div ref={endRef} />
