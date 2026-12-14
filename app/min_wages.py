@@ -188,3 +188,45 @@ def gujarat_answer(question: str) -> str | None:
               "Employers in the Central sphere (for example railways, mines, ports and Central undertakings) follow the "
               "Central rates instead."]
     return "\n".join(lines)
+
+
+# --- Other States' own rates (official notifications compiled 14 Dec 2026; app/data/state_wages.json) ----------------
+import json
+from pathlib import Path
+
+STATE_TABLE = json.loads((Path(__file__).parent / "data" / "state_wages.json").read_text(encoding="utf-8"))["states"]
+
+
+def state_rates_for(name: str | None) -> tuple[str, dict] | None:
+    """The table entry for a State or UT name as app.regime names it ("Andaman and Nicobar" -> "... Islands")."""
+    if not name:
+        return None
+    return next(((k, v) for k, v in STATE_TABLE.items() if k == name or k.startswith(name)), None)
+
+
+def state_answer(question: str) -> tuple[str, list[dict]] | None:
+    """A State's own minimum wages from its notification, with the official source, or None."""
+    from app.regime import CITY_STATE, named_state  # app.regime imports nothing from here
+
+    if not ASKS.search(question) or re.search(r"\bcentral\b", question, re.I):
+        return None
+    place = named_state(question)
+    hit = state_rates_for(CITY_STATE.get(place, place))
+    if not hit:
+        return None
+    name, d = hit
+    lines = [f"{name}: minimum wages ({d['period']}) [1]", "",
+             f"Covers: {d['basis']}", f"Rates in Rs, {d['unit']}:"]
+    zones = d["zones"]
+    for cat, vals in d["rates"].items():
+        if len(zones) == 1:
+            lines.append(f"• {cat}: {vals[0]}")
+        else:
+            lines.append(f"• {cat}: " + "; ".join(f"{z} {v}" for z, v in zip(zones, vals)))
+    if d.get("note"):
+        lines += ["", f"Note: {d['note']}"]
+    lines += ["", f"Notification: {d['notification']}.",
+              "Rates differ by employment and zone in many States: check the linked notification for your case."]
+    source = {"n": 1, "doc": "app/data/state_wages.json", "title": f"{name}: {d['notification']}",
+              "link": d["link"], "date": d["period"], "as_of": "compiled 14 Dec 2026", "reviewed": False}
+    return "\n".join(lines), [source]

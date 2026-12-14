@@ -28,3 +28,23 @@ def test_state_rate_choice():
     assert [o["label"] for o in state_question("minimum wage in gujarat")["options"]] == ["Central sphere", "Gujarat State rates"]
     assert not state_rates_missing("minimum wage in gujarat (Gujarat State rates)")
     assert state_rates_missing("minimum wage in Pune (Maharashtra State rates)")
+
+
+def test_state_rates_from_official_notifications():
+    from app.min_wages import STATE_TABLE, state_answer
+    text, sources = state_answer("minimum wage in Gurugram (Haryana State rates)")
+    assert "585.41" in text and "15,220.71" in text and sources[0]["link"].startswith("https://")
+    text, _ = state_answer("minimum wage in Noida (Uttar Pradesh State rates)")
+    assert "13,690" in text
+    assert "660" in state_answer("minimum wage in Andaman and Nicobar (State rates)")[0]
+    assert state_answer("minimum wage in Kolkata (West Bengal State rates)") is None
+    assert state_answer("central minimum wage in Haryana") is None
+    assert len(STATE_TABLE) == 11  # + Gujarat, answered from its own circulars
+
+
+def test_states_without_rates_still_refused():
+    assert state_rates_missing("minimum wage in Kolkata (West Bengal State rates)")
+    assert state_rates_missing("minimum wage in Pune (Maharashtra State rates)")
+    assert not state_rates_missing("minimum wage in Patna (Bihar State rates)")
+    q = state_question("minimum wage in Shillong")
+    assert [o["label"] for o in q["options"]] == ["Central sphere", "Meghalaya State rates"]

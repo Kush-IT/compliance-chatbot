@@ -1,0 +1,358 @@
+{
+ "compiled": "14 Dec 2026",
+ "note": "Rates read from official State/UT notifications (scanned pages checked against the page image). See data/reports/state-minimum-wages-2026-12-14.pdf.",
+ "states": {
+  "Karnataka": {
+   "basis": "Shops and Commercial Establishments (item 68), minimum wage + VDA",
+   "period": "1 Apr 2026 to 31 Mar 2027",
+   "notification": "Notification No. KAE 20 LMW 2017 dated 30-12-2017; VDA schedule for 2026-27 (Labour Commissioner, Karnataka)",
+   "unit": "per day (per month)",
+   "zones": [
+    "Zone 1",
+    "Zone 2",
+    "Zone 3",
+    "Zone 4"
+   ],
+   "rates": {
+    "Highly skilled": [
+     "768.18 (19,972.60)",
+     "739.93 (19,238.15)",
+     "713.03 (18,538.68)",
+     "687.41 (17,872.51)"
+    ],
+    "Skilled": [
+     "714.25 (18,570.47)",
+     "688.57 (17,902.79)",
+     "664.11 (17,266.91)",
+     "640.82 (16,661.30)"
+    ],
+    "Semi-skilled": [
+     "665.22 (17,295.81)",
+     "641.88 (16,688.83)",
+     "619.65 (16,110.75)",
+     "598.47 (15,550.20)"
+    ],
+    "Unskilled": [
+     "620.66 (16,137.03)",
+     "599.43 (15,585.23)",
+     "579.22 (15,059.70)",
+     "559.97 (14,559.20)"
+    ]
+   },
+   "link": "https://karmikaspandana.karnataka.gov.in/uploads/media_to_upload1774351947.pdf",
+   "page": "https://karmikaspandana.karnataka.gov.in/64/minimum-wages-rates-for-the-year-2026-27/en",
+   "note": "Karnataka fixes rates separately for 81 employments; this is the shops schedule."
+  },
+  "Uttar Pradesh": {
+   "basis": "Interim minimum wages for employments under the Minimum Wages Act (except piece-rate brick kilns)",
+   "period": "From 1 Apr 2026",
+   "notification": "Order No. 374/36-2-2026-2041256 dated 17-04-2026 (Shram Anubhag-2), interim relief",
+   "unit": "per month (basic + VDA)",
+   "zones": [
+    "Category I: Gautam Buddha Nagar, Ghaziabad",
+    "Category II: other Nagar Nigam districts",
+    "Category III: other districts"
+   ],
+   "rates": {
+    "Skilled": [
+     "16,868",
+     "16,025",
+     "15,224"
+    ],
+    "Semi-skilled": [
+     "15,059",
+     "14,306",
+     "13,590"
+    ],
+    "Unskilled": [
+     "13,690",
+     "13,006",
+     "12,356"
+    ]
+   },
+   "link": "https://uplabour.gov.in/MediaGallery/Circulars/document-34.pdf",
+   "page": "https://uplabour.gov.in/Pages/MWA",
+   "note": "Interim order pending the UP Code on Wages Rules, 2026."
+  },
+  "Delhi": {
+   "basis": "All scheduled employments (Minimum Wages Act)",
+   "period": "From 1 Apr 2025 (latest order on the official site as of 14 Dec 2026)",
+   "notification": "Order F.No.(142)/02/MW/VII/Part file/211-241 dated 15-04-2025, Labour Department, GNCT of Delhi",
+   "unit": "per month / per day",
+   "zones": [
+    "Per month",
+    "Per day"
+   ],
+   "rates": {
+    "Unskilled": [
+     "18,456",
+     "710"
+    ],
+    "Semi-skilled": [
+     "20,371",
+     "784"
+    ],
+    "Skilled": [
+     "22,411",
+     "862"
+    ],
+    "Clerical: non-matriculate": [
+     "20,371",
+     "784"
+    ],
+    "Clerical: matriculate, not graduate": [
+     "22,411",
+     "862"
+    ],
+    "Clerical: graduate and above": [
+     "24,356",
+     "937"
+    ]
+   },
+   "link": "https://labour.delhi.gov.in/sites/default/files/Labour/generic_multiple_files/da15april2025.pdf",
+   "page": "https://labour.delhi.gov.in/labour/current-minimum-wage-rate",
+   "note": "No order after 15 Apr 2025 is listed on the Delhi Labour Department site; an October 2025 or 2026 revision may exist but is not published there."
+  },
+  "Madhya Pradesh": {
+   "basis": "Minimum wages with VDA (Schedule 'A'), as applied by Collector, Seoni",
+   "period": "1 Apr 2026 to 30 Sep 2026",
+   "notification": "Labour Commissioner, MP, Indore notification No. 1/11/Anve/Panch/2024/6445-6650 dated 31-03-2026 (applied by Collector Seoni order, Apr 2026)",
+   "unit": "per month / per day (basic + VDA)",
+   "zones": [
+    "Per month",
+    "Per day"
+   ],
+   "rates": {
+    "Highly skilled": [
+     "16,769",
+     "559"
+    ],
+    "Skilled": [
+     "15,144",
+     "505"
+    ],
+    "Semi-skilled": [
+     "13,421",
+     "447"
+    ],
+    "Unskilled": [
+     "12,425",
+     "414"
+    ]
+   },
+   "link": "https://cdn.s3waas.gov.in/s398dce83da57b0395e163467c9dae521b/uploads/2026/05/17780882992472.pdf",
+   "page": "https://seoni.nic.in/en/document/new-minimum-wage-rates-with-variable-dearness-allowance-from-1-4-2026/",
+   "note": "Monthly = basic + VDA Rs 2,850; daily = monthly / 30. Source is a district copy of the Labour Commissioner's notification; rates from 1 Oct 2026 not found."
+  },
+  "Bihar": {
+   "basis": "Workers covered by the Code on Wages (Bihar Rules, 2026)",
+   "period": "From 1 Oct 2026",
+   "notification": "Labour Resources and Migrant Workers Welfare Department notification under s.6 Code on Wages read with r.5 Code on Wages (Bihar) Rules, 2026 (posted 3 Nov 2026)",
+   "unit": "per day",
+   "zones": [
+    "Per day"
+   ],
+   "rates": {
+    "Highly skilled": [
+     "682"
+    ],
+    "Skilled": [
+     "560"
+    ],
+    "Semi-skilled": [
+     "459"
+    ],
+    "Unskilled": [
+     "443"
+    ]
+   },
+   "link": "https://betastate.bihar.gov.in/file_2/FileUpload/2026/Nov/05-Nov-2026/35/DyPage/bf6727f7-cbec-48f1-8b9b-6937e25b16b7.pdf",
+   "page": "https://betastate.bihar.gov.in/labour/DyPageView?PageTitleID=10560",
+   "note": "Monthly rate = daily rate x 26. The order says the rates are subject to later approval by the State Advisory Board. Previous rates from 1 Apr 2026: 436 / 452 / 551 / 672."
+  },
+  "Haryana": {
+   "basis": "All employments (Code on Wages, 2019 s.8(3))",
+   "period": "From 1 Apr 2026",
+   "notification": "Labour Department Notification No. 2/25/26-2 Lab dated 9 Apr 2026 (Haryana Govt Gazette Extraordinary No. 51-2026)",
+   "unit": "per month / per day (basic; no separate allowance)",
+   "zones": [
+    "Per month",
+    "Per day"
+   ],
+   "rates": {
+    "Highly skilled": [
+     "19,425.85",
+     "747.14"
+    ],
+    "Skilled": [
+     "18,500.81",
+     "711.56"
+    ],
+    "Semi-skilled": [
+     "16,780.74",
+     "645.41"
+    ],
+    "Unskilled": [
+     "15,220.71",
+     "585.41"
+    ]
+   },
+   "link": "https://storage.hrylabour.gov.in/uploads/labour_laws/Y2026/April/W3/D18/1776485257.pdf",
+   "page": "https://hrylabour.gov.in/home/readmore?cat_id=53&status=1",
+   "note": "Daily = monthly / 26. Brick kiln rates notified separately. CPI adjustment as prescribed in the Code on Wages Rules, 2026."
+  },
+  "Punjab": {
+   "basis": "Revised daily wages by class (Table 1), as circulated by the Deputy Commissioner, Patiala",
+   "period": "From 1 May 2026",
+   "notification": "Punjab Labour Department notification No. Labour-Lab0MIWA/1/2021-4L(260032)/166 dated 01-05-2026 (DC Patiala, Nazar Branch)",
+   "unit": "per month / per day",
+   "zones": [
+    "Per month",
+    "Per day"
+   ],
+   "rates": {
+    "Highly skilled": [
+     "16,601",
+     "638.50"
+    ],
+    "Skilled": [
+     "15,414",
+     "592.84"
+    ],
+    "Semi-skilled": [
+     "14,383",
+     "553.19"
+    ],
+    "Unskilled": [
+     "13,486",
+     "518.69"
+    ]
+   },
+   "link": "https://cdn.s3waas.gov.in/s38cb22bdd0b7ba1ab13d742e22eed8da2/uploads/2026/07/17834875184575.pdf",
+   "page": "https://patiala.nic.in/document-category/dc-minimum-wages-rates/",
+   "note": "District copy of the State rates; the State Labour Department site (pblabour.gov.in) could not be opened (certificate error)."
+  },
+  "Uttarakhand": {
+   "basis": "Engineering units and industries employing 50 or more workers only (interim relief)",
+   "period": "From 1 Apr 2026",
+   "notification": "Shram Anubhag order No. 391604/VIII-1/26-228(Shram)/2001 dated 29 Apr 2026",
+   "unit": "per month (basic including DA)",
+   "zones": [
+    "Per month"
+   ],
+   "rates": {
+    "Skilled": [
+     "16,900"
+    ],
+    "Semi-skilled": [
+     "15,000"
+    ],
+    "Unskilled": [
+     "13,800"
+    ]
+   },
+   "link": "https://cdnbbsr.s3waas.gov.in/s36547884cea64550284728eb26b0947ef/uploads/2026/05/202605021122219431.pdf",
+   "page": "https://labour.uk.gov.in",
+   "note": "Other employments were revised in 2024 (not read). Agriculture and other-employment DA orders from 1 Apr 2026 are listed on the site."
+  },
+  "Tamil Nadu": {
+   "basis": "Shops and Commercial Establishments: minimum BASIC wage only (DA payable extra, not found)",
+   "period": "From publication of G.O.(2D) No.65 dated 20 Aug 2024 in the Gazette",
+   "notification": "G.O.(2D) No.65, Labour Welfare and Skill Development (J1) Department, dated 20-08-2024",
+   "unit": "per month, basic",
+   "zones": [
+    "Zone A",
+    "Zone B",
+    "Zone C",
+    "Zone D"
+   ],
+   "rates": {
+    "Manager, Sales Manager, Office in-charge": [
+     "7,390",
+     "7,328",
+     "7,264",
+     "7,214"
+    ],
+    "Assistant Manager, Accountant, Supervisor": [
+     "6,880",
+     "6,815",
+     "6,753",
+     "6,691"
+    ],
+    "Cashier, Clerk, Salesman, Typist": [
+     "6,829",
+     "6,753",
+     "6,680",
+     "6,619"
+    ],
+    "Bill Collector, Security Guard, Driver, Receptionist": [
+     "6,767",
+     "6,691",
+     "6,619",
+     "6,553"
+    ],
+    "Peon, Watchman, Helper, Shop Assistant, Sweeper": [
+     "6,691",
+     "6,619",
+     "6,541",
+     "6,470"
+    ]
+   },
+   "link": "https://labour.tn.gov.in/pdf/GO/GO_65_J1_2024.pdf",
+   "page": "https://labour.tn.gov.in/minimum-wages.php",
+   "note": "These are basic rates; the dearness allowance added each year is not in this G.O. and was not found."
+  },
+  "Meghalaya": {
+   "basis": "All employees (Code on Wages, 2019 s.6), inclusive of VDA",
+   "period": "From 1 Oct 2026",
+   "notification": "Notification No. LE&SD.9/2023/Pt/33 dated 8 Oct 2026, Department of Labour, Employment & Skill Development",
+   "unit": "per day (minimum wage + VDA)",
+   "zones": [
+    "Per day"
+   ],
+   "rates": {
+    "Highly skilled": [
+     "693 (645 + 48)"
+    ],
+    "Skilled": [
+     "650 (605 + 45)"
+    ],
+    "Semi-skilled": [
+     "608 (565 + 43)"
+    ],
+    "Unskilled": [
+     "564 (525 + 39)"
+    ]
+   },
+   "link": "https://meglc.gov.in/notification/w.e.f%201st%20October,%202026.pdf",
+   "page": "https://meglc.gov.in/notification.html",
+   "note": "Supersedes No. LE&SD.9/2023/Pt/26 dated 1 May 2026. Revised every six months by CPI-linked VDA."
+  },
+  "Andaman and Nicobar Islands": {
+   "basis": "All employments and Government departments (Code on Wages, 2019 s.7)",
+   "period": "From 1 Jul 2026",
+   "notification": "Labour Commissioner Order No. 229 dated 29 Jul 2026 (F. No. A-196/1/2022-Lab.Ins-I-LAB_AN)",
+   "unit": "per day",
+   "zones": [
+    "Per day"
+   ],
+   "rates": {
+    "Highly skilled": [
+     "947"
+    ],
+    "Skilled / Clerical": [
+     "864"
+    ],
+    "Semi-skilled / Unskilled supervisory": [
+     "741"
+    ],
+    "Unskilled": [
+     "660"
+    ]
+   },
+   "link": "https://labour.and.nic.in/webPages/pdf/Minimum_wage_w.e.f%2001-07-2026.pdf",
+   "page": "https://labour.and.nic.in/",
+   "note": "Previous rates from 1 Jan 2026 (Order No. 413): 939 / 856 / 733 / 652."
+  }
+ }
+}

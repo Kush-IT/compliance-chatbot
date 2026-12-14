@@ -35,11 +35,22 @@ STATES = ["Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh
           "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana",
           "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Delhi", "Jammu and Kashmir", "Ladakh",
           "Puducherry", "Chandigarh", "Andaman and Nicobar", "Lakshadweep", "Dadra and Nagar Haveli", "Daman and Diu",
-          "Mumbai", "Bengaluru", "Bangalore", "Chennai", "Kolkata", "Hyderabad", "Pune", "Ahmedabad"]
-WAGE_STATES = {"Gujarat"}  # States whose minimum wage circulars are in the knowledge files
+          "Mumbai", "Bengaluru", "Bangalore", "Chennai", "Kolkata", "Hyderabad", "Pune", "Ahmedabad",
+          "Noida", "Ghaziabad", "Lucknow", "Kanpur", "Gurugram", "Gurgaon", "Faridabad", "Patna", "Shillong", "Indore",
+          "Bhopal", "Dehradun", "Haridwar", "Ludhiana", "Amritsar", "Mohali", "Mysuru", "Mysore", "Port Blair",
+          "Sri Vijaya Puram", "Coimbatore", "Madurai"]
+# States and UTs whose own minimum wage notifications are in the sources (app/data/state_wages.json, plus Gujarat)
+WAGE_STATES = {"Gujarat", "Andaman and Nicobar", "Bihar", "Delhi", "Haryana", "Karnataka", "Madhya Pradesh",
+               "Meghalaya", "Punjab", "Tamil Nadu", "Uttar Pradesh", "Uttarakhand"}
 STATE_RATES = re.compile(r"\bstate\s+rates?\b", re.I)
 CITY_STATE = {"Mumbai": "Maharashtra", "Pune": "Maharashtra", "Ahmedabad": "Gujarat", "Bengaluru": "Karnataka",
-              "Bangalore": "Karnataka", "Chennai": "Tamil Nadu", "Kolkata": "West Bengal", "Hyderabad": "Telangana"}
+              "Bangalore": "Karnataka", "Chennai": "Tamil Nadu", "Kolkata": "West Bengal", "Hyderabad": "Telangana",
+              "Noida": "Uttar Pradesh", "Ghaziabad": "Uttar Pradesh", "Lucknow": "Uttar Pradesh", "Kanpur": "Uttar Pradesh",
+              "Gurugram": "Haryana", "Gurgaon": "Haryana", "Faridabad": "Haryana", "Patna": "Bihar", "Shillong": "Meghalaya",
+              "Indore": "Madhya Pradesh", "Bhopal": "Madhya Pradesh", "Dehradun": "Uttarakhand", "Haridwar": "Uttarakhand",
+              "Ludhiana": "Punjab", "Amritsar": "Punjab", "Mohali": "Punjab", "Mysuru": "Karnataka", "Mysore": "Karnataka",
+              "Port Blair": "Andaman and Nicobar", "Sri Vijaya Puram": "Andaman and Nicobar", "Coimbatore": "Tamil Nadu",
+              "Madurai": "Tamil Nadu"}
 CENTRAL_SPHERE = re.compile(r"\b(central\s+(sphere|government\s+rates?)|central\s+minimum|vda)\b", re.I)
 STATE_TOPICS = re.compile(r"\b(professional\s+tax|minimum\s+wages?|shops?\s+(and|&)\s+establishments?"
                           r"|labour\s+welfare\s+fund|stamp\s+duty|state\s+holidays?|leave\s+rules)\b", re.I)
@@ -127,7 +138,7 @@ def state_rates_missing(question: str) -> bool:
     if not (re.search(r"minimum\s+wage", question, re.I) and STATE_RATES.search(question)):
         return False
     place = named_state(question)
-    return CITY_STATE.get(place, place) not in WAGE_STATES and not re.search(r"\bgujarat\b", question, re.I)
+    return CITY_STATE.get(place, place) not in WAGE_STATES
 
 
 def state_question(question: str) -> dict | None:

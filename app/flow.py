@@ -68,6 +68,9 @@ def clarify(state: State) -> State:
     wage = min_wages.gujarat_answer(q) if STATE_RATES.search(q) or not state_question(q) else None
     if wage:
         return {"final": _final("documents", wage, min_wages.GJ_SOURCES, reason="Gujarat minimum wage circulars")}
+    hit = min_wages.state_answer(q)  # other States' own notifications
+    if hit:
+        return {"final": _final("documents", hit[0], hit[1], reason="State minimum wage notification")}
     return {"period": detect_period(q)}
 
 
