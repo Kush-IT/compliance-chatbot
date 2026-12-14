@@ -24,7 +24,7 @@ from langgraph.graph import END, START, StateGraph
 from app import pipeline
 from app.facts.answer import answer_question
 from app.rag import answer as rag
-from app import min_wages
+from app import gst_forms, min_wages
 from app.not_found import not_found_reply
 from app.rag.answer import NOT_FOUND_TEXT, RagAnswer
 from app.regime import Period, detect_period, is_income_tax, period_question, state_question, state_rates_missing, missing_wage_state, STATE_RATES
@@ -60,6 +60,9 @@ def clarify(state: State) -> State:
     ask = state_question(q) or period_question(q)
     if ask:
         return {"final": _final("clarify", ask["text"], [], options=ask["options"], free_text=ask.get("free_text", False))}
+    unknown = gst_forms.unknown_form_answer(q)  # "GSTR-12" etc. do not exist
+    if unknown:
+        return {"final": _final("documents", unknown, [gst_forms.SOURCE], reason="No GST return by that name")}
     if state_rates_missing(q):  # no State rates: show the Central sphere rates, labelled as Central, for reference
         state = missing_wage_state(q)
         return {"final": _final("documents", min_wages.central_fallback(q, state), [min_wages.SOURCE],

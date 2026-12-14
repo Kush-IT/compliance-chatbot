@@ -50,3 +50,11 @@ def test_minimum_wage_asks_central_or_state_even_with_a_city():
     assert state_question("minimum wage for sweeping in Pune (Central sphere)") is None
     assert state_rates_missing("minimum wage for sweeping in Pune (Maharashtra State rates)")
     assert not state_rates_missing("minimum wage for sweeping in Pune (Central sphere)")
+
+
+def test_gstr_forms_that_do_not_exist():
+    from app.gst_forms import unknown_form_answer
+    assert "no GST return called GSTR-12" in unknown_form_answer("What is GSTR-12?")
+    assert unknown_form_answer("What is GSTR 13 due date") is not None
+    for q in ("due date of GSTR-7", "GSTR-9C threshold", "what is gstr 2b", "GSTR-1 and GSTR-12"):
+        assert unknown_form_answer(q) is None
