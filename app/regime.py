@@ -36,6 +36,7 @@ STATES = ["Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh
           "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Delhi", "Jammu and Kashmir", "Ladakh",
           "Puducherry", "Chandigarh", "Andaman and Nicobar", "Lakshadweep", "Dadra and Nagar Haveli", "Daman and Diu",
           "Mumbai", "Bengaluru", "Bangalore", "Chennai", "Kolkata", "Hyderabad", "Pune", "Ahmedabad"]
+CENTRAL_SPHERE = re.compile(r"\b(central\s+(sphere|government\s+rates?)|central\s+minimum|vda)\b", re.I)
 STATE_TOPICS = re.compile(r"\b(professional\s+tax|minimum\s+wages?|shops?\s+(and|&)\s+establishments?"
                           r"|labour\s+welfare\s+fund|stamp\s+duty|state\s+holidays?|leave\s+rules)\b", re.I)
 
@@ -120,8 +121,12 @@ def named_state(question: str) -> str | None:
 def state_question(question: str) -> dict | None:
     """S5-3: a topic that differs by State, with no State named -> ask."""
     m = STATE_TOPICS.search(question)
-    if not m or named_state(question):
+    if not m or named_state(question) or CENTRAL_SPHERE.search(question):
         return None
-    return {"text": f"{m.group(0)[0].upper() + m.group(0)[1:]} differs from State to State. Which State is this for?",
-            "options": [{"label": s, "append": f" in {s}"} for s in ("Maharashtra", "Gujarat", "Karnataka", "Tamil Nadu", "Delhi")],
-            "free_text": True}
+    options = [{"label": s, "append": f" in {s}"} for s in ("Maharashtra", "Gujarat", "Karnataka", "Tamil Nadu", "Delhi")]
+    if re.match(r"minimum\s+wage", m.group(0), re.I):  # the Centre also sets minimum wages, for its own sphere
+        options.insert(0, {"label": "Central sphere", "append": " (Central sphere)"})
+        text = "Minimum wages are set by the Central Government for its sphere and by each State for the rest. Which applies?"
+    else:
+        text = f"{m.group(0)[0].upper() + m.group(0)[1:]} differs from State to State. Which State is this for?"
+    return {"text": text, "options": options, "free_text": True}

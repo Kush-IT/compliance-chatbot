@@ -57,6 +57,10 @@ def not_found_reply(question: str) -> str:
         reason = (f"{name[0].upper() + name[1:]} rules are set by each State, and {state}'s are not in my "
                   f"sources, so I can't give you a reliable answer.")
         where = [f"the {state} Government's {office}"]
+        if name == "minimum wages":
+            reason += (" If your establishment is in the Central sphere (for example railways, mines, ports or a Central "
+                       "Government undertaking), ask for the Central-sphere rates: I have the Labour Bureau rates from "
+                       "1 Oct 2026.")
         tip = False
     elif state and state not in COVERED_STATES:
         reason = (f"I cover Central laws and the State laws of Maharashtra and Gujarat. "

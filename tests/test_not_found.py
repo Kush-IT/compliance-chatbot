@@ -29,3 +29,15 @@ def test_labour_pointer_follows_the_scheme_asked_about():
     assert "esic.gov.in" in not_found_reply("ESI rule for apprentices?")
     t = not_found_reply("Is gratuity payable to interns?")
     assert "labour.gov.in" in t and "epfindia" not in t
+
+
+def test_minimum_wage_reply_offers_the_central_sphere_rates():
+    assert "Central-sphere rates" in not_found_reply("what is minimum wage in gujarat")
+
+
+def test_minimum_wage_clarify_offers_central_sphere():
+    from app.regime import state_question
+    q = state_question("minimum wage for watch and ward")
+    assert q["options"][0]["label"] == "Central sphere"
+    assert state_question("central minimum wage for construction") is None
+    assert state_question("professional tax rate")["options"][0]["label"] == "Maharashtra"
