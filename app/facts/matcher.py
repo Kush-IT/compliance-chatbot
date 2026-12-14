@@ -15,8 +15,9 @@ STOP = {
     "who", "how", "do", "does", "i", "we", "my", "our", "it", "be", "by", "with", "under", "about",
     "date", "dates", "due", "last", "deadline", "file", "filing", "pay", "need", "required", "rule",
     "rules", "tell", "me", "please", "can", "should", "will", "there", "any", "this", "that", "per",
-    "from", "rs", "form", "return", "returns",
+    "from", "rs", "form", "return", "returns", "not", "no", "done", "get", "getting",
 }
+ALIASES = {"agm": "annual general meeting", "egm": "extraordinary general meeting"}
 AREA_WORDS = {
     "GST": {"gst", "cgst", "igst", "sgst", "gstn"},
     "TDS / Income tax": {"tds", "tcs", "income", "deductor", "deduction", "salary"},
@@ -69,7 +70,13 @@ def question_grams(question: str) -> set[str]:
 
 
 def content_words(text: str | None) -> set[str]:
-    return {_stem(w) for w in _words(text or "") if w not in STOP and not w.isdigit()}
+    words = [x for w in _words(text or "") for x in _words(ALIASES.get(w, w))]  # "AGM" = annual general meeting
+    return {_stem(w) for w in words if w not in STOP and not w.isdigit()}
+
+
+def name_words(row: dict) -> set[str]:
+    """Words of the obligation's name, without those that only repeat the form code."""
+    return content_words(row.get("compliance")) - content_words(row.get("form"))
 
 
 @dataclass
@@ -100,11 +107,11 @@ def score_row(question: str, row: dict, today: date, regime: str | None = None) 
     form_hit = bool(form_keys(row.get("form")) & grams)
     score = FORM_WEIGHT if form_hit else 0
     # Words that only repeat the form code (e.g. "GSTR-3B" in a compliance name) are already counted.
-    name_words = content_words(row.get("compliance")) - content_words(row.get("form"))
+    names = name_words(row)
     asks_penalty = bool(set(_words(question)) & PENALTY_WORDS)
     if asks_penalty:  # "late fee" is scored once, from the penalty column below, not again from the row's name
-        name_words -= {_stem(w) for w in PENALTY_WORDS}
-    name_hits = len(q_words & name_words)
+        names -= {_stem(w) for w in PENALTY_WORDS}
+    name_hits = len(q_words & names)
     score += name_hits
     due = (row.get("due_rule") or "").lower()
     if set(_words(question)) & DUE_WORDS and due and not due.startswith(NO_DUE):
@@ -126,6 +133,7 @@ def score_row(question: str, row: dict, today: date, regime: str | None = None) 
         # "maximum late fee for a nil return" should find the row whose penalty column says "max ... nil Rs 500"
         specific = (q_words & content_words(penalty)) - {_stem(w) for w in PENALTY_WORDS} - content_words(row.get("form"))
         specific -= {w for w in specific if any(c.isdigit() for c in w)}  # "3b" of GSTR-3B is the form, not a detail
+        specific -= names  # a word already counted from the obligation's name does not count again
         score += 1 + min(len(specific), MAX_PENALTY_HITS)
     regimes = row_regimes(row)
     if regime and regimes and regime not in regimes:

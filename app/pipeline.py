@@ -129,7 +129,7 @@ def web_answer(question: str) -> RagAnswer:
             result = event["answer"]
     return result
 
-DEADLINE_WORDS = re.compile(r"\b(due|deadline|last date|when|late fee|penalty|penalties|fine)\b", re.I)
+DEADLINE_WORDS = re.compile(r"\b(due|deadline|last date|when|late fee|penalty|penalties|fine|how many days|by when)\b", re.I)
 STRONG_SCORE = 4
 
 
@@ -178,9 +178,18 @@ NAMED_ISSUANCE = re.compile(r"\b(?:notification|circular|order|instruction)s?\s*
 CONDITION = re.compile(r"\bwhen\s+(can|may|could|is it (allowed|possible))\b", re.I)  # a condition, not a date
 
 
+def names_whole(question: str, reg, rows: list[dict] | None) -> bool:
+    """The question names every word of the obligation ("advance tax", "annual general meeting"): at least two."""
+    from app.facts.matcher import content_words, name_words
+
+    row = next((r for r in rows or [] if r["id"] == reg.row_id), None)
+    names = name_words(row) if row else set()
+    return len(names) >= 2 and names <= content_words(question)
+
+
 def register_is_enough(question: str, reg, rows: list[dict] | None = None) -> bool:
     asks_deadline = DEADLINE_WORDS.search(CONDITION.sub("", question))
-    if not (reg.matched and asks_deadline and (reg.form_hit or reg.score >= STRONG_SCORE)):
+    if not (reg.matched and asks_deadline and (reg.form_hit or reg.score >= STRONG_SCORE or names_whole(question, reg, rows))):
         return False
     issued = [re.sub(r"\s", "", n) for n in NAMED_ISSUANCE.findall(question)]
     if issued and rows is not None:  # "under Notification 19/2021": only a row that cites it is enough

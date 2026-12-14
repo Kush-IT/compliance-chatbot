@@ -99,3 +99,28 @@ def test_register_follows_the_act_and_named_section():
     assert "check the current rule" not in a.text  # an old rule is the right one for an old period
     assert answer_question("Deposit deadline for TDS on property under section 194-IA?", rows, TODAY,
                            regime=IT_OLD).row_id == 3
+
+
+def test_aliases_and_noise_words():
+    from app.facts.matcher import content_words
+    assert {"annual", "general", "meeting"} <= content_words("penalty for not holding an AGM")
+    assert "not" not in content_words("not in the dataset")
+
+
+def test_register_enough_when_question_names_the_whole_obligation():
+    from app import pipeline
+    rows = [{"id": 1, "area": "TDS / Income tax", "compliance": "Advance tax", "form": "Challan",
+             "act": "IT Act 1961 / IT Act 2025", "due_rule": "15 Jun, 15 Sep, 15 Dec, 15 Mar"},
+            {"id": 2, "area": "Companies Act / ROC", "compliance": "Auditor appointment", "form": "ADT-1",
+             "act": "Companies Act 2013", "due_rule": "Within 15 days of the meeting"}]
+    for q, rid in [("What are the advance tax due dates?", 1), ("Within how many days must ADT-1 be filed?", 2)]:
+        a = answer_question(q, rows, TODAY)
+        assert a.row_id == rid and pipeline.register_is_enough(q, a, rows), q
+
+
+def test_penalty_words_do_not_double_count_the_name():
+    rows = [{"id": 1, "area": "TDS / Income tax", "compliance": "Advance tax", "form": "Challan",
+             "act": "IT Act 1961 / IT Act 2025", "penalty": "Interest if advance tax paid is less than 90% of the assessed tax"},
+            {"id": 2, "area": "TDS / Income tax", "compliance": "Tax audit report", "form": "Form 26",
+             "act": "IT Act 1961 / IT Act 2025", "penalty": "Fee Rs 75,000 for a delay up to one month"}]
+    assert answer_question("What is the penalty for not getting a tax audit done?", rows, TODAY).row_id == 2
