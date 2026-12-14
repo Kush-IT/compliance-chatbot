@@ -76,8 +76,12 @@ def question_grams(question: str) -> set[str]:
     return grams
 
 
+TDS_RETURN = re.compile(r"\b(tds|tcs)\s+returns?\b", re.I)  # people say "TDS return" for the quarterly TDS statement
+
+
 def content_words(text: str | None) -> set[str]:
-    words = [x for w in _words(text or "") for x in _words(ALIASES.get(w, w))]  # "AGM" = annual general meeting
+    text = TDS_RETURN.sub(r"\1 statement", text or "")
+    words = [x for w in _words(text) for x in _words(ALIASES.get(w, w))]  # "AGM" = annual general meeting
     return {_stem(w) for w in words if w not in STOP and not w.isdigit()}
 
 

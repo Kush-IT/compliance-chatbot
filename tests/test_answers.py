@@ -151,3 +151,18 @@ def test_roman_numeral_forms_and_name_fit_tie_break():
              "form": "Form XIX", "due_rule": "By 30 January and 30 July"}]
     assert answer_question("principal employer annual return due date", rows, TODAY).row_id == 2
     assert answer_question("Form XIX due date", rows, TODAY).row_id == 3
+
+
+def test_1961_act_text_is_out_but_its_period_is_still_known():
+    from app import pipeline
+    from app.laws.catalog import IT_OLD, included
+    assert "Income Tax Act 1961.pdf" not in {d.file for d in included()}
+    assert pipeline.named_regime("TDS late fee under the Income Tax Act 1961") == IT_OLD
+
+
+def test_tds_return_means_the_quarterly_statement():
+    rows = [{"id": 18, "area": "TDS / Income tax", "compliance": "TDS deposit – non-government deductors", "form": "Challan",
+             "due_rule": "7th of next month"},
+            {"id": 23, "area": "TDS / Income tax", "compliance": "Quarterly TDS statement", "form": "24Q / 26Q / 27Q",
+             "due_rule": "31 Jul, 31 Oct, 31 Jan, 31 May"}]
+    assert answer_question("TDS return late fee", rows, TODAY).row_id == 23

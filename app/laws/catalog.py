@@ -31,7 +31,8 @@ class LawDoc:
 CATALOG = [
     # --- Income tax: both regimes are kept; the regime label tells them apart
     LawDoc("Income Tax Act 1961.pdf", "Income-tax Act, 1961", "Income tax", "Act", IT_OLD,
-           "consolidated text, date not printed", aliases=("1961 act", "income-tax act, 1961", "income tax act, 1961", "income tax act 1961", "act of 1961")),
+           "consolidated text, date not printed", aliases=("1961 act", "income-tax act, 1961", "income tax act, 1961", "income tax act 1961", "act of 1961"),
+           include=False, note="removed 14 Dec 2026: the copy is outdated (no s.234E, old ITR due dates); the register covers FY 2025-26 rules"),
     LawDoc("Income-tax-Rules-1962_2026-04-01_05-44-55_6f86ac_en.pdf", "Income-tax Rules, 1962", "Income tax", "Rules", IT_OLD,
            "downloaded from incometaxindia.gov.in on 1 Apr 2026", aliases=("rules, 1962", "rules 1962", "1962 rules")),
     LawDoc("Income-tax-Act-2025_2026_2026-08-25_10-41-45_a1d3cd_en.pdf", "Income-tax Act, 2025", "Income tax", "Act", IT_NEW,

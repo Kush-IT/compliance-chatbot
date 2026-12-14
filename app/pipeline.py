@@ -158,9 +158,10 @@ def register_is_close(reg, question: str = "", rows: list[dict] | None = None) -
 
 def named_regime(question: str) -> str | None:
     """The Income-tax Act a question names ("under the 1961 Act"), if exactly one."""
-    from app.laws.catalog import IT_NEW, IT_OLD
+    from app.laws.catalog import CATALOG, IT_NEW, IT_OLD
 
-    regimes = {d.regime for d in named_laws(question)} & {IT_OLD, IT_NEW}
+    q = question.lower()  # every catalog entry, so "the 1961 Act" still picks its period after its text was removed
+    regimes = {d.regime for d in CATALOG if any(a in q for a in d.aliases)} & {IT_OLD, IT_NEW}
     return regimes.pop() if len(regimes) == 1 else None
 
 
