@@ -20,6 +20,8 @@ const EXAMPLES = [
   'What are the ESI contribution rates?',
 ]
 
+const MAX_QUESTION = 200 // characters; the server enforces the same limit
+
 const SOURCE_LABEL = {
   register: 'Compliance register',
   documents: 'Official documents',
@@ -245,9 +247,10 @@ export default function App() {
           ask(input)
         }}
       >
+        <div className="question-box">
         <textarea
           value={input}
-          maxLength={500}
+          maxLength={MAX_QUESTION}
           rows={2}
           placeholder="Ask about a due date, form, penalty or rule…"
           onChange={(e) => setInput(e.target.value)}
@@ -258,6 +261,8 @@ export default function App() {
             }
           }}
         />
+        <span className={input.length >= MAX_QUESTION ? 'counter full' : 'counter'}>{input.length}/{MAX_QUESTION}</span>
+        </div>
         {busy ? (
           <button type="button" onClick={() => abortRef.current?.abort()}>Stop</button>
         ) : (

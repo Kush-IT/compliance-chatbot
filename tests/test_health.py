@@ -72,3 +72,9 @@ def test_feedback_is_saved(monkeypatch, engine):
         row = conn.execute(select(feedback)).one()._mapping
     assert row["rating"] == -1 and row["comment"] == "wrong date" and row["reviewed"] == "new"
     assert client.post("/feedback", json={**body, "rating": 5}).status_code == 422
+
+
+def test_question_longer_than_200_characters_is_refused():
+    assert api.MAX_QUESTION == 200
+    for path in ("/ask", "/ask/stream"):
+        assert client.post(path, json={"question": "x" * 201}).status_code == 422

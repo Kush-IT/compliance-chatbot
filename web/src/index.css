@@ -70,7 +70,8 @@ main { flex: 1; padding: 1rem 0 8rem; }
 .error-text { color: #b3261e; }
 
 .composer { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: min(820px, 100%); padding: 0.8rem 1rem 1.1rem; background: linear-gradient(transparent, var(--bg) 25%); display: flex; gap: 0.5rem; align-items: flex-end; }
-.composer textarea { flex: 1; font: inherit; resize: none; padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.question-box { flex: 1; position: relative; display: flex; }
+.composer textarea { flex: 1; padding-bottom: 1.2rem; font: inherit; resize: none; padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .composer textarea:focus { outline: 2px solid #c7d8f3; border-color: var(--accent); }
 
 /* Expert review page (S6-2) */
@@ -88,3 +89,6 @@ main { flex: 1; padding: 1rem 0 8rem; }
 button.small { padding: 0.2rem 0.6rem; font-size: 0.85rem; }
 .decided { font-size: 0.88rem; padding-left: 1.1rem; }
 .header-link { float: right; font-size: 0.88rem; }
+
+.counter { position: absolute; right: 0.7rem; bottom: 0.3rem; font-size: 0.72rem; color: #8a8a8a; pointer-events: none; }
+.counter.full { color: #b54708; }
