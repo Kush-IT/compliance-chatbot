@@ -4,7 +4,7 @@ Put compliance-qwen7b.Q4_K_M.gguf (from your Drive folder compliance-finetune) i
     python scripts/import_finetuned.py [--gguf PATH] [--name compliance-qwen7b] [--base qwen2.5:7b]
 
 The chat template and stop words are copied from the base model in Ollama, so the bot's prompts look exactly as they
-did for qwen2.5:7b; only the weights change. The bot keeps using llama3.2:3b until you set LLM_MODEL.
+did for qwen2.5:7b; only the weights change. The bot uses qwen2.5:7b until you set LLM_MODEL.
 """
 import argparse
 import re

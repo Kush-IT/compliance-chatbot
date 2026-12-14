@@ -3,11 +3,9 @@ and point to the official place to check for the topic asked about."""
 import re
 
 from app.laws.index import AREA_HINTS
-from app.regime import STATE_TOPICS, named_state
+from app.regime import CITY_STATE, STATE_TOPICS, named_state
 
 COVERED_STATES = {"Maharashtra", "Gujarat"}
-CITY_STATE = {"Mumbai": "Maharashtra", "Pune": "Maharashtra", "Ahmedabad": "Gujarat", "Bengaluru": "Karnataka",
-              "Bangalore": "Karnataka", "Chennai": "Tamil Nadu", "Kolkata": "West Bengal", "Hyderabad": "Telangana"}
 WHERE = {
     "GST": "CBIC notifications and circulars (cbic-gst.gov.in) and the GST portal (gst.gov.in)",
     "Income tax": "the Income Tax Department (incometaxindia.gov.in) for the Act, Rules, notifications and circulars",

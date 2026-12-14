@@ -1,6 +1,6 @@
 """Measure llama speed on this machine (S0-6).
 
-Usage: python scripts/benchmark_llm.py [--model llama3.2:3b] [--runs 2]
+Usage: python scripts/benchmark_llm.py [--model qwen2.5:7b] [--runs 2]
 Close heavy apps first: the model needs about 3 GB of free RAM.
 """
 import argparse
@@ -37,7 +37,7 @@ def run_once(url: str, model: str) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:11434")
-    parser.add_argument("--model", default="llama3.2:3b")
+    parser.add_argument("--model", default="qwen2.5:7b")
     parser.add_argument("--runs", type=int, default=2)
     args = parser.parse_args()
 

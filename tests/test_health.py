@@ -7,7 +7,7 @@ client = TestClient(api.app)
 
 
 def test_health_ok_when_model_present(monkeypatch):
-    monkeypatch.setattr(api, "ollama_status", lambda: {"reachable": True, "models": ["llama3.2:3b"], "llm_ready": True, "embed_ready": False})
+    monkeypatch.setattr(api, "ollama_status", lambda: {"reachable": True, "models": ["qwen2.5:7b"], "llm_ready": True, "embed_ready": False})
     body = client.get("/health").json()
     assert body["status"] == "ok"
     assert "dataset_found" in body
@@ -29,7 +29,7 @@ def test_ollama_status_never_raises(monkeypatch):
 def test_model_name_matching(monkeypatch):
     class Resp:
         def raise_for_status(self): pass
-        def json(self): return {"models": [{"name": "llama3.2:3b"}, {"name": "bge-m3:latest"}]}
+        def json(self): return {"models": [{"name": "qwen2.5:7b"}, {"name": "bge-m3:latest"}]}
     monkeypatch.setattr(api.httpx, "get", lambda *a, **k: Resp())
     status = api.ollama_status()
     assert status["llm_ready"] and status["embed_ready"]
