@@ -90,7 +90,7 @@ function Rating({ turn, onRated }: { turn: Turn; onRated: (r: 1 | -1) => void })
   }
 
   if (turn.rated)
-    return <div className="rated">{turn.rated === 1 ? 'Thanks for the feedback.' : 'Thanks: sent to the reviewer.'}</div>
+    return <div className="rated">Thanks for the feedback.</div>
   return (
     <div className="rating">
       {!asking ? (
@@ -215,7 +215,6 @@ export default function App() {
   return (
     <div className="app">
       <header>
-        <a className="header-link" href="#review">Expert review</a>
         <h1>Compliance assistant</h1>
         <p>GST, TDS, Companies Act, EPF and ESI. Answers come only from the compliance register and official documents.</p>
       </header>
