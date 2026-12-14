@@ -133,12 +133,16 @@ def answer(question: str) -> str | None:
 
 
 # --- Gujarat State sphere (Labour Commissioner, Gujarat: notice and circular of 5 Oct 2026) --------------------------
-GJ_DOC = "minwages_gujarat_2026-10.md"
-GJ_SOURCE = {"n": 1, "doc": GJ_DOC,
-             "title": "Labour Commissioner, Gujarat State: special allowance notice and contract labour wage circular",
-             "link": "sources/Gujarat Labour Commissioner special allowance 5 Oct 2026.pdf",
-             "date": "5 October 2026; special allowance 1 Oct 2026 to 31 Mar 2027",
-             "as_of": "5 October 2026", "reviewed": False}
+GJ_SOURCES = [
+    {"n": 1, "doc": "minwages_gujarat-allowance_2026-10.md",
+     "title": "Labour Commissioner, Gujarat State: special allowance under the Minimum Wages Act (No. ShA/6/T.3/2026/503-528)",
+     "link": "sources/Gujarat Labour Commissioner special allowance 5 Oct 2026.pdf",
+     "date": "5 October 2026; applies 1 Oct 2026 to 31 Mar 2027", "as_of": "5 October 2026", "reviewed": False},
+    {"n": 2, "doc": "minwages_gujarat-contract_2026-10.md",
+     "title": "Labour Commissioner, Gujarat State: contract labour minimum wage circular (No. ShA/6/T-3/2026/525)",
+     "link": "sources/Gujarat Labour Commissioner contract labour wages circular 5 Oct 2026.pdf",
+     "date": "5 October 2026; basic wages from 24 Apr 2023", "as_of": "5 October 2026", "reviewed": False},
+]
 GJ_SIX = ["brick", "zari", "garment", "salt", "tobacco", "bidi", "beedi", "agricultur", "farm"]
 GJ_CONTRACT = [("Skilled", 474, 462), ("Semi-skilled", 462, 452), ("Unskilled", 452, 446)]  # basic, Zone 1 / Zone 2
 GJ_ALLOWANCE = 72.50
@@ -159,15 +163,15 @@ def gujarat_answer(question: str) -> str | None:
     zone = 1 if city or re.search(r"\bzone[\s-]*1\b", q) else 2 if re.search(r"\bzone[\s-]*2\b|\brural\b|\bvillage\b", q) else None
     skill = skill_of(question)
     six = any(w in q for w in GJ_SIX)
-    lines = ["Gujarat minimum wages (State sphere) [1]:", "",
-             "Special allowance from 1 Oct 2026 to 31 Mar 2027, paid per day on top of the basic minimum wage:"]
+    lines = ["Gujarat minimum wages (State sphere):", "",
+             "Special allowance from 1 Oct 2026 to 31 Mar 2027, paid per day on top of the basic minimum wage [1]:"]
     first, second = ("• Brick making, zari, ready-made garments, salt, tobacco and bidi, and agriculture: Rs 158.50 per day",
                      "• The 46 scheduled employments, ship breaking, and sweeping and cleaning: Rs 72.50 per day")
     lines += [first, second] if six else [second, first]
     lines += ["", "The basic minimum wage of each scheduled employment is not in my sources; the Labour Commissioner, "
                   "Gujarat (col.gujarat.gov.in) publishes it.", "",
               "Contract labour in employments not in the Minimum Wages schedule (basic wage from 24 Apr 2023 + Rs 72.50 "
-              "special allowance), per day:"]
+              "special allowance), per day [2]:"]
     rows = [r for i, r in enumerate(GJ_CONTRACT) if skill is None or {0: 2, 1: 1, 2: 0, 3: 0}[skill] == i]
     for name, z1, z2 in rows:
         if zone == 1:

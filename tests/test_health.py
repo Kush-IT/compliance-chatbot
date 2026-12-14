@@ -78,3 +78,14 @@ def test_question_longer_than_200_characters_is_refused():
     assert api.MAX_QUESTION == 200
     for path in ("/ask", "/ask/stream"):
         assert client.post(path, json={"question": "x" * 201}).status_code == 422
+
+
+def test_source_pdfs_are_served_read_only():
+    from fastapi.testclient import TestClient
+    from app import api
+    if not api.SOURCES_DIR.is_dir():
+        return  # no knowledge files on this machine
+    c = TestClient(api.app)
+    name = next(p.name for p in api.SOURCES_DIR.iterdir() if p.is_file())
+    assert c.get(f"/sources/{name}").status_code == 200
+    assert c.get("/sources/../../facts.db").status_code == 404

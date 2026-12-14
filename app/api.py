@@ -241,6 +241,11 @@ def weekly_report() -> dict:
     return {"markdown": build(db_engine())}
 
 
+# Source documents the knowledge files link to as "sources/<file>" (PDFs supplied for the dataset). Read-only.
+SOURCES_DIR = settings.knowledge_dir.parent / "sources"
+if SOURCES_DIR.is_dir():
+    app.mount("/sources", StaticFiles(directory=SOURCES_DIR), name="sources")
+
 # The built chat page (web/dist). Mounted last so the API routes above take priority.
 WEB_DIST = Path(__file__).resolve().parents[1] / "web" / "dist"
 if WEB_DIST.is_dir():

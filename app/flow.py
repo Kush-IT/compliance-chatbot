@@ -67,7 +67,7 @@ def clarify(state: State) -> State:
         return {"final": _final("documents", wage, [min_wages.SOURCE], reason="Central sphere minimum wage table")}
     wage = min_wages.gujarat_answer(q) if STATE_RATES.search(q) or not state_question(q) else None
     if wage:
-        return {"final": _final("documents", wage, [min_wages.GJ_SOURCE], reason="Gujarat minimum wage circulars")}
+        return {"final": _final("documents", wage, min_wages.GJ_SOURCES, reason="Gujarat minimum wage circulars")}
     return {"period": detect_period(q)}
 
 
