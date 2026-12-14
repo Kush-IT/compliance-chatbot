@@ -40,7 +40,7 @@ def _compact(text: str) -> str:
 
 
 SYNONYMS = {"maximum": "max", "minimum": "min", "fees": "fee", "deposited": "deposit", "deducted": "deduct",
-            "daily": "day", "days": "day"}
+            "daily": "day", "days": "day", "paying": "pay", "paid": "pay", "payment": "pay", "payments": "pay"}
 SECTION = re.compile(r"\b(?:section|sec\.?|s\.|u/s)\s*(\d{2,3}(?:[-\s]?[A-Z]{1,3})?)\b", re.I)
 SECTION_WEIGHT = 5
 

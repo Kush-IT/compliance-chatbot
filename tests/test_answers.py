@@ -166,3 +166,11 @@ def test_tds_return_means_the_quarterly_statement():
             {"id": 23, "area": "TDS / Income tax", "compliance": "Quarterly TDS statement", "form": "24Q / 26Q / 27Q",
              "due_rule": "31 Jul, 31 Oct, 31 Jan, 31 May"}]
     assert answer_question("TDS return late fee", rows, TODAY).row_id == 23
+
+
+def test_paying_matches_payment():
+    rows = [{"id": 65, "area": "EPF, ESI and labour", "compliance": "Gratuity – fixed-term employees", "form": "—",
+             "penalty": "s.133(g)"},
+            {"id": 74, "area": "EPF, ESI and labour", "compliance": "Gratuity payment", "form": "Form V",
+             "due_rule": "Pay within 30 days", "penalty": "s.133(g)"}]
+    assert answer_question("What is the penalty for not paying gratuity?", rows, TODAY).row_id == 74
