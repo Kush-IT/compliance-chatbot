@@ -9,10 +9,23 @@ def test_points_to_the_official_source_for_the_topic():
 
 def test_a_state_outside_the_sources_is_named():
     t = not_found_reply("Professional tax due date in Karnataka")
-    assert "Karnataka rules are not in my sources" in t
-    assert "Karnataka rules" in not_found_reply("professional tax in Bengaluru")
+    assert "Karnataka's are not in my sources" in t and "Karnataka Government's professional tax" in t
+    assert "Karnataka's are not in my sources" in not_found_reply("professional tax in Bengaluru")
+    assert "Karnataka rules are not in my sources" in not_found_reply("Karnataka GST registration rule")
     assert "not in my sources" not in not_found_reply("shop act rule in Mumbai")
 
 
 def test_unknown_topic_still_gives_a_place_to_check():
     assert "ministry or department" in not_found_reply("How do I register a trademark?")
+
+
+def test_state_set_topic_points_to_that_states_office():
+    t = not_found_reply("what is minimum wage in gujarat")
+    assert "Minimum wages rules are set by each State, and Gujarat's are not in my sources" in t
+    assert "Gujarat Government's Labour Department" in t and "epfindia" not in t and "Tip:" not in t
+
+
+def test_labour_pointer_follows_the_scheme_asked_about():
+    assert "esic.gov.in" in not_found_reply("ESI rule for apprentices?")
+    t = not_found_reply("Is gratuity payable to interns?")
+    assert "labour.gov.in" in t and "epfindia" not in t
