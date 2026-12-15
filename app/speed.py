@@ -82,7 +82,8 @@ def forget_all() -> None:
 
 # --- question log (masked), for tracking the 30-second target ------------------------------------------------
 
-def log_question(question: str, source: str, seconds: float, cached: bool = False, folder=None) -> None:
+def log_question(question: str, source: str, seconds: float, cached: bool = False, folder=None,
+                 timings: dict | None = None) -> None:
     """One JSON line per answered question in data/logs/questions-<date>.jsonl. Personal data is masked."""
     from datetime import datetime
 
@@ -93,6 +94,8 @@ def log_question(question: str, source: str, seconds: float, cached: bool = Fals
     folder.mkdir(parents=True, exist_ok=True)
     line = {"at": datetime.now().isoformat(timespec="seconds"), "question": mask(question), "source": source,
             "seconds": round(seconds, 1), "cached": cached}
+    if timings and not cached:  # where the time went: retrieve, quote, write (the model), check ...
+        line["timings"] = timings
     with (folder / f"questions-{date.today().isoformat()}.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps(line, ensure_ascii=False) + "\n")
 

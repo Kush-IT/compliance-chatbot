@@ -103,7 +103,7 @@ def ask(q: Question) -> dict:
         from fastapi import HTTPException
 
         raise HTTPException(503, "The local model (Ollama) is not reachable. Start Ollama and try again.") from None
-    log_question(q.question, r.source, time.time() - started)
+    log_question(q.question, r.source, time.time() - started, timings=r.detail.get("timings"))
     return {"matched": r.source != "none", "answer": r.text, "source": r.source,
             "citations": r.citations, **r.detail}
 
@@ -128,7 +128,8 @@ def ask_streaming(q: Question) -> StreamingResponse:
         try:
             for event in ask_stream(q.question, rows, on_web_answer=save_for_review):
                 if event.get("type") == "final":
-                    log_question(q.question, event["source"], time.time() - started, cached=bool(event.get("cached")))
+                    log_question(q.question, event["source"], time.time() - started, cached=bool(event.get("cached")),
+                                 timings=event.get("timings"))
                 yield json.dumps(event, ensure_ascii=False) + "\n"
         except httpx.HTTPError:
             yield json.dumps({"type": "error", "text": "The local model (Ollama) is not reachable. Start Ollama and try again."}) + "\n"

@@ -218,12 +218,22 @@ GRAPH = build()
 
 
 def run(question: str, rows: list[dict], deps: dict):
-    """Events for the chat page: status, draft, draft_reset ... then exactly one final event."""
-    final = None
+    """Events for the chat page: status, draft, draft_reset ... then exactly one final event.
+    The final event carries "timings": seconds spent in each step (retrieve, quote, write, check, ...)."""
+    import time
+
+    final, timings, last = None, {}, time.perf_counter()
     for mode, data in GRAPH.stream({"question": question, "rows": rows, "deps": deps},
-                                   stream_mode=["custom", "values"]):
+                                   stream_mode=["custom", "updates"]):
         if mode == "custom":
             yield data
-        elif data.get("final"):
-            final = data["final"]
+            continue
+        now = time.perf_counter()
+        for node, update in data.items():
+            timings[node] = round(timings.get(node, 0) + now - last, 2)
+            if update and update.get("final"):
+                final = update["final"]
+        last = now
+    if final is not None:
+        final = {**final, "timings": timings}
     yield final

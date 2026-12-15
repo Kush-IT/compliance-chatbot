@@ -49,11 +49,11 @@ def _has_code(sentence: str, codes: set[str]) -> bool:
     return bool(found & codes)
 
 
-def quote_answer(question: str, hits: list[Hit], score_fn=None, need_code: bool = False) -> RagAnswer | None:
-    """need_code: only quote a sentence that names the same section or form as the question (used when the model
-    said "not found" although a passage is about exactly what was asked)."""
+def best_sentence(question: str, hits: list[Hit], score_fn=None, need_code: bool = False,
+                  min_shared: int = MIN_SHARED) -> tuple[int, str, float] | None:
+    """The source sentence that best answers the question: (passage number, sentence, reranker score)."""
     asked = topic_words(question)
-    cands = [(n, s) for n, s in candidate_sentences(hits) if len(asked & topic_words(s)) >= MIN_SHARED]
+    cands = [(n, s) for n, s in candidate_sentences(hits) if len(asked & topic_words(s)) >= min_shared]
     if need_code:
         codes = named_codes(question)
         cands = [(n, s) for n, s in cands if codes and _has_code(s, codes)]
@@ -61,8 +61,16 @@ def quote_answer(question: str, hits: list[Hit], score_fn=None, need_code: bool 
         return None
     scores = (score_fn or rerank.scores)(question, [s for _, s in cands])
     (n, sent), best = max(zip(cands, scores), key=lambda x: x[1])
-    if best < MIN_SCORE:
+    return n, sent, float(best)
+
+
+def quote_answer(question: str, hits: list[Hit], score_fn=None, need_code: bool = False) -> RagAnswer | None:
+    """need_code: only quote a sentence that names the same section or form as the question (used when the model
+    said "not found" although a passage is about exactly what was asked)."""
+    found = best_sentence(question, hits, score_fn, need_code)
+    if not found or found[2] < MIN_SCORE:
         return None
+    n, sent, _ = found
     text = f'The source says: "{sent}" [{n}]'
     why = "quoted: the model found no answer, but this source names the section asked about" if need_code \
         else "quoted: the written answer failed the number check"

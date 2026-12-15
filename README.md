@@ -12,7 +12,7 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\pip install -r requirements.txt
 ```
 
-Ollama must be running with `qwen2.5:7b` and `bge-m3` pulled.
+Ollama must be running with `llama3.2:3b` and `bge-m3` pulled. (`qwen2.5:7b` is more complete but about 2.7x slower on this laptop: set `LLM_MODEL=qwen2.5:7b` to use it.)
 
 ## Run
 
@@ -41,7 +41,7 @@ Close heavy apps first: the model needs about 3 GB of free RAM.
 | Variable | Default |
 | --- | --- |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` |
-| `LLM_MODEL` | `qwen2.5:7b` |
+| `LLM_MODEL` | `llama3.2:3b` |
 | `EMBED_MODEL` | `bge-m3` |
 | `DATASET_DIR` | `D:\compliance-dataset` (read-only source data) |
 | `NUM_CTX` | `4096` |

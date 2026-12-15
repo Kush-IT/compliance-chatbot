@@ -183,4 +183,10 @@ def combine(parts: list[str], finals: list[dict], extra_parts: int = 0) -> dict:
              "parts": [{"question": p, "source": k} for p, k in zip(parts, kinds)]}
     if notes:
         final["note"] = notes[0]
+    timings: dict = {}
+    for f in finals:
+        for step, secs in (f.get("timings") or {}).items():
+            timings[step] = round(timings.get(step, 0) + secs, 2)
+    if timings:
+        final["timings"] = timings
     return final

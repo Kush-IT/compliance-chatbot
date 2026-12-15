@@ -29,7 +29,7 @@ def test_ollama_status_never_raises(monkeypatch):
 def test_model_name_matching(monkeypatch):
     class Resp:
         def raise_for_status(self): pass
-        def json(self): return {"models": [{"name": "qwen2.5:7b"}, {"name": "bge-m3:latest"}]}
+        def json(self): return {"models": [{"name": "llama3.2:3b"}, {"name": "bge-m3:latest"}]}
     monkeypatch.setattr(api.httpx, "get", lambda *a, **k: Resp())
     status = api.ollama_status()
     assert status["llm_ready"] and status["embed_ready"]

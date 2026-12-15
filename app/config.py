@@ -9,7 +9,7 @@ REPO_DIR = Path(__file__).resolve().parents[1]
 @dataclass(frozen=True)
 class Settings:
     ollama_url: str = field(default_factory=lambda: os.getenv("OLLAMA_URL", "http://127.0.0.1:11434"))
-    llm_model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", "qwen2.5:7b"))
+    llm_model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", "llama3.2:3b"))
     embed_model: str = field(default_factory=lambda: os.getenv("EMBED_MODEL", "bge-m3"))
     dataset_dir: Path = field(default_factory=lambda: Path(os.getenv("DATASET_DIR", r"D:\compliance-dataset")))
     num_ctx: int = field(default_factory=lambda: int(os.getenv("NUM_CTX", "4096")))
