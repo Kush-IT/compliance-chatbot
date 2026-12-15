@@ -87,8 +87,10 @@ def content_words(text: str | None) -> set[str]:
 
 
 def name_words(row: dict) -> set[str]:
-    """Words of the obligation's name, without those that only repeat the form code."""
-    return content_words(row.get("compliance")) - content_words(row.get("form"))
+    """Words of the obligation's name, without those that only repeat the form code. Only the code is removed:
+    "LLP" in "Form 11 (LLP)" still names the obligation, or "LLP annual return" would tie with GSTR-9."""
+    codes = " ".join(FORM_CODE.findall(row.get("form") or ""))
+    return content_words(row.get("compliance")) - content_words(codes) - {_stem(w) for w in _words(codes)}
 
 
 @dataclass

@@ -89,3 +89,17 @@ def test_source_pdfs_are_served_read_only():
     name = next(p.name for p in api.SOURCES_DIR.iterdir() if p.is_file())
     assert c.get(f"/sources/{name}").status_code == 200
     assert c.get("/sources/../../facts.db").status_code == 404
+
+
+def test_ask_says_when_ollama_is_down(monkeypatch):
+    import httpx
+    from fastapi.testclient import TestClient
+
+    from app import api
+
+    def down(*a, **k):
+        raise httpx.ConnectError("refused")
+    monkeypatch.setattr(api, "route_question", down)
+    monkeypatch.setattr(api, "register_rows", lambda: ())
+    r = TestClient(api.app).post("/ask", json={"question": "When is GSTR-3B due?"})
+    assert r.status_code == 503 and "Ollama" in r.json()["detail"]

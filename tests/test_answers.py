@@ -189,3 +189,11 @@ def test_brokerage_counts_as_commission():
     from app.facts.matcher import content_words
 
     assert "commission" in content_words("TDS on brokerage")
+
+
+def test_llp_word_in_form_column_still_counts():
+    from app.facts.matcher import name_words
+
+    row = {"compliance": "LLP annual return", "form": "Form 11 (LLP)"}
+    assert name_words(row) == {"llp", "annual"}
+    assert "3b" not in name_words({"compliance": "GSTR-3B daily late fee", "form": "GSTR-3B"})

@@ -121,3 +121,12 @@ def test_register_does_not_answer_for_a_notification_it_does_not_cite(rows):
     reg = pipeline.answer_question("When is GSTR-3B late fee due under Notification 19/2021?", rows)
     assert not pipeline.register_is_enough("When is GSTR-3B late fee due under Notification 19/2021?", reg, rows)
     assert pipeline.register_is_enough("When is GSTR-3B late fee due?", reg, rows)
+
+
+def test_on_topic_drops_passages_about_another_law():
+    a, b = _hit("LLP rules", 0.6), _hit("EPF Scheme, 2026", 0.7)
+    a.chunk.text, b.chunk.text = "LLP Act: Rs 100 a day", "Provident fund: five hundred rupees"
+    assert pipeline.on_topic("late fee per day for LLP forms", [b, a]) == [a]
+    assert pipeline.on_topic("late fee for GSTR-3B", [b, a]) == [b, a]        # no law named
+    assert pipeline.on_topic("EPF and ESI rates", [b, a]) == [b, a]           # two laws named
+    assert pipeline.on_topic("LLP audit limit", [b]) == [b]                   # nothing on topic: keep all

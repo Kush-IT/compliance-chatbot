@@ -85,7 +85,7 @@ def document_hits(question: str, k: int = 3, embed_fn=None, regime: str | None =
     so the same "is anything relevant at all" gate applies to every source."""
     from app.speed import trim_hit
 
-    hits = ranked_pool(question, regime)[:k]
+    hits = on_topic(question, ranked_pool(question, regime))[:k]
     # The gate needs only one passage at MIN_SIMILARITY: embed the others one by one, best first, and stop early.
     if not any(h.similarity >= rag.MIN_SIMILARITY for h in hits):
         from app.rag.ollama import embed
@@ -103,6 +103,31 @@ def document_hits(question: str, k: int = 3, embed_fn=None, regime: str | None =
             if h.similarity >= rag.MIN_SIMILARITY:
                 break
     return [trim_hit(question, h) for h in hits]
+
+
+# A question that names one of these laws is answered only from passages about it, when there are any:
+# "late fee per day for LLP forms" once got an EPF Scheme passage that also says "five hundred rupees".
+TOPICS = {
+    "llp": re.compile(r"\bllps?\b|limited liability partnership", re.I),
+    "epf": re.compile(r"\bepfo?\b|provident fund", re.I),
+    "esi": re.compile(r"\besic?\b|state insurance", re.I),
+    "fema": re.compile(r"\bfema\b|foreign exchange management|\bfc-gpr\b|\bodi\b|\bfla\b", re.I),
+}
+
+
+def on_topic(question: str, hits: list) -> list:
+    """Passages about the law the question names first, the others dropped; all of them if none is about it."""
+    named = [rx for rx in TOPICS.values() if rx.search(question)]
+    if len(named) != 1:  # none, or a question about two laws ("EPF and ESI rates"): leave the ranking alone
+        return hits
+
+    def about(h) -> bool:
+        meta = h.chunk.meta
+        return bool(named[0].search(" ".join(str(meta.get(k) or "") for k in ("source", "doc", "title")) + "\n"
+                                    + h.chunk.text))
+
+    kept = [h for h in hits if about(h)]
+    return kept or hits
 
 
 def official_hits(question: str):

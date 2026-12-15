@@ -97,7 +97,12 @@ class Question(BaseModel):
 def ask(q: Question) -> dict:
     rows = list(register_rows())
     started = time.time()
-    r = route_question(q.question, rows, on_web_answer=save_for_review)
+    try:
+        r = route_question(q.question, rows, on_web_answer=save_for_review)
+    except httpx.HTTPError:
+        from fastapi import HTTPException
+
+        raise HTTPException(503, "The local model (Ollama) is not reachable. Start Ollama and try again.") from None
     log_question(q.question, r.source, time.time() - started)
     return {"matched": r.source != "none", "answer": r.text, "source": r.source,
             "citations": r.citations, **r.detail}

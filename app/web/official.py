@@ -24,6 +24,7 @@ HEADERS = {"User-Agent": "compliance-bot/0.1 (official-source lookup)"}
 MAX_BYTES = 8_000_000
 MAX_PDF_PAGES = 60
 CACHE_SECONDS = 24 * 3600
+CACHE_PAGES = 300
 _cache: dict[str, tuple[float, dict | None]] = {}
 
 
@@ -122,4 +123,6 @@ def fetch(url: str, max_pdf_pages: int = MAX_PDF_PAGES, keep_html: bool = False)
         page = None
     if not keep_html:
         _cache[url] = (time.time(), page)
+        while len(_cache) > CACHE_PAGES:  # a long-running server must not keep every page it ever fetched
+            _cache.pop(next(iter(_cache)))
     return page

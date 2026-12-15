@@ -157,6 +157,13 @@ Every question runs through one fixed LangGraph flow (`app/flow.py`):
   establishments, labour welfare fund) ask "Which State?".
 - **Quoted fallback.** If the written answer fails the number check, the bot shows the source sentence that best answers
   the question, word for word and cited, instead of refusing. "Not in the sources" answers still refuse.
+- **Several questions in one message** (`app/split.py`). "When are AOC-4 and MGT-7 due?", "TDS rate on rent and on
+  professional fees?" or "When is GSTR-1 due? What about GSTR-3B?" are split, each part goes through the flow above
+  (register parts stay instant), and the answers come back as one numbered reply with sources renumbered across parts.
+  At most 3 parts. Comparisons ("difference between GSTR-2A and 2B"), halves that cannot stand alone ("... and what is
+  its late fee?") and halves the same register row answers stay whole.
+- **Stays on the law asked about.** A question that names one law (LLP, EPF, ESI, FEMA) is answered only from passages
+  about that law when there are any, so an LLP question cannot borrow a number from the EPF Scheme.
 - **Prompt injection.** Sources and questions are treated as data (rule 9 in the prompt). Even if the model obeys an
   injected instruction, the number check rejects any number that is not in a source. Only the period the user named
   (for example "2025-26") may be repeated without a source.
