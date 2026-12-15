@@ -74,10 +74,10 @@ def test_feedback_is_saved(monkeypatch, engine):
     assert client.post("/feedback", json={**body, "rating": 5}).status_code == 422
 
 
-def test_question_longer_than_200_characters_is_refused():
+def test_question_longer_than_400_characters_is_refused():
     assert api.MAX_QUESTION == 400
     for path in ("/ask", "/ask/stream"):
-        assert client.post(path, json={"question": "x" * 201}).status_code == 422
+        assert client.post(path, json={"question": "x" * 401}).status_code == 422
 
 
 def test_source_pdfs_are_served_read_only():
