@@ -174,3 +174,18 @@ def test_paying_matches_payment():
             {"id": 74, "area": "EPF, ESI and labour", "compliance": "Gratuity payment", "form": "Form V",
              "due_rule": "Pay within 30 days", "penalty": "s.133(g)"}]
     assert answer_question("What is the penalty for not paying gratuity?", rows, TODAY).row_id == 74
+
+
+def test_rate_row_shows_rate_not_due():
+    from app.facts.answer import render
+
+    row = {"compliance": "TDS rate – rent", "form": "194-I", "act": "Income-tax Act, 1961 / 2025",
+           "due_rule": "Rate: 2% for plant; 10% for land or building. Threshold: over Rs 50,000 a month"}
+    lines = render(row, TODAY).splitlines()
+    assert lines[1].startswith("Rate: 2% for plant") and not any(l.startswith("Due:") for l in lines)
+
+
+def test_brokerage_counts_as_commission():
+    from app.facts.matcher import content_words
+
+    assert "commission" in content_words("TDS on brokerage")

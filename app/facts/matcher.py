@@ -19,7 +19,8 @@ STOP = {
     "rules", "tell", "me", "please", "can", "should", "will", "there", "any", "this", "that", "per",
     "from", "rs", "form", "return", "returns", "not", "no", "done", "get", "getting",
 }
-ALIASES = {"agm": "annual general meeting", "egm": "extraordinary general meeting"}
+ALIASES = {"agm": "annual general meeting", "egm": "extraordinary general meeting",
+           "brokerage": "commission"}  # TDS: commission and brokerage share s.194H
 AREA_WORDS = {
     "GST": {"gst", "cgst", "igst", "sgst", "gstn"},
     "TDS / Income tax": {"tds", "tcs", "income", "deductor", "deduction", "salary"},

@@ -57,9 +57,12 @@ def render(row: dict, today: date, old_period: bool = False) -> str:
     title = row["compliance"] + (f" ({row['form']})" if row.get("form") else "")
     lines = [f"{title}: {row.get('act') or row.get('area')}"]
     due = row.get("due_rule")
-    if _held(due):  # a rates row (minimum wages) holds rates, not a deadline, in this column
-        label = "Rates" if re.match(r"\s*minimum rates", due, re.I) else "Due"
-        lines.append(f"{label}: {due}")
+    if _held(due):  # a rates row (minimum wages, TDS rates) holds rates, not a deadline, in this column
+        if re.match(r"\s*rates?:", due, re.I):  # TDS rate rows already start with "Rate:" / "Rates:"
+            lines.append(due.strip())
+        else:
+            label = "Rates" if re.match(r"\s*minimum rates", due, re.I) else "Due"
+            lines.append(f"{label}: {due}")
     elif due:  # the register marks it as not collected yet
         lines.append("Due: no verified due date in the register yet.")
     relief = relief_line(row, today)
