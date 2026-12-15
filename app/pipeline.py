@@ -247,7 +247,33 @@ def _final(source: str, text: str, sources: list[dict], **extra) -> dict:
 
 def ask_stream(question: str, rows: list[dict], rag_stream=None, web=None, on_web_answer=None):
     """Events for the chat page (status, draft, draft_reset, then one final), from the LangGraph flow.
-    Only the final event is a checked answer. Its source is register, documents, web, clarify or none."""
+    Only the final event is a checked answer. Its source is register, documents, web, clarify or none.
+    A message with two or three questions is answered part by part, in one final event (S7-2)."""
+    from app import split
+
+    parts = split.split_question(question, rows)
+    if len(parts) < 2:
+        yield from _ask_one(question, rows, rag_stream, web, on_web_answer)
+        return
+    asked, extra = parts[:split.MAX_PARTS], max(0, len(parts) - split.MAX_PARTS)
+    finals = []
+    for i, part in enumerate(asked, 1):
+        yield {"type": "draft_reset"}
+        yield {"type": "status", "text": f"Question {i} of {len(asked)}: {part}"}
+        final = None
+        for event in _ask_one(part, rows, rag_stream, web, on_web_answer):
+            if event.get("type") == "final":
+                final = event
+            elif event.get("type") == "status":
+                yield {**event, "text": f"Question {i} of {len(asked)}: {event['text']}"}
+            else:
+                yield event
+        finals.append(final or _final("none", "No answer.", []))
+    yield {"type": "draft_reset"}
+    yield split.combine(asked, finals, extra)
+
+
+def _ask_one(question: str, rows: list[dict], rag_stream=None, web=None, on_web_answer=None):
     from app import flow
 
     from app import speed

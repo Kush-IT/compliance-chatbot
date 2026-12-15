@@ -198,6 +198,7 @@ def render(a: RagAnswer) -> str:
     lines = [a.text]
     if a.found and a.sources:
         lines.append("Sources:")
-        lines += [f"[{s['n']}] {s['title']}: {s['link']} ({s['date']})" for s in a.sources]
+        lines += [f"[{s['n']}] {s['title']}: {s.get('link')}" + (f" ({d})" if (d := s.get('date') or s.get('as_of')) else "")
+                  for s in a.sources]  # register sources (split questions) have no date
         lines.append("Draft dataset: verify against the source before relying on it.")
     return "\n".join(lines)
