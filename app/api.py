@@ -86,7 +86,7 @@ def reload_register() -> dict:
     return {"rows": len(register_rows()), "official_pages": get_site_index().pages}
 
 
-MAX_QUESTION = 200  # characters; the page enforces the same limit
+MAX_QUESTION = 400  # characters (room for two or three questions); the page enforces the same limit
 
 
 class Question(BaseModel):

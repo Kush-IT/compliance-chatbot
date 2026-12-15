@@ -14,6 +14,9 @@ export type StreamEvent =
       notes?: string[]
       options?: { label: string; append: string }[]
       free_text?: boolean
+      parts?: { question: string; source: string }[]
+      timings?: Record<string, number>
+      cached?: boolean
     }
   | { type: 'error'; text: string }
 

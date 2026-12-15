@@ -75,7 +75,7 @@ def test_feedback_is_saved(monkeypatch, engine):
 
 
 def test_question_longer_than_200_characters_is_refused():
-    assert api.MAX_QUESTION == 200
+    assert api.MAX_QUESTION == 400
     for path in ("/ask", "/ask/stream"):
         assert client.post(path, json={"question": "x" * 201}).status_code == 422
 

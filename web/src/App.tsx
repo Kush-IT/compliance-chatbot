@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { askStream, sendRating, type Source, type StreamEvent } from './api'
+
+type Final = Extract<StreamEvent, { type: 'final' }>
 
 type Turn = {
   id: number
   question: string
   status?: string
   draft: string
-  final?: Extract<StreamEvent, { type: 'final' }>
+  final?: Final
   error?: string
   started: number
   seconds?: number
@@ -15,14 +17,17 @@ type Turn = {
 
 const EXAMPLES = [
   'When is GSTR-3B due?',
-  'Who needs to file GSTR-9C?',
-  'Does a One Person Company need to hold an AGM?',
+  'What is the TDS rate on rent?',
+  'When is LLP Form 11 due and what is the late fee?',
+  'When are AOC-4 and MGT-7 due?',
   'What are the ESI contribution rates?',
+  'Can I claim ITC on a car for the director?',
 ]
 
-const MAX_QUESTION = 200 // characters; the server enforces the same limit
+const MAX_QUESTION = 400 // characters; the server enforces the same limit
+const STORE_KEY = 'compliance-chat'
 
-const SOURCE_LABEL = {
+const SOURCE_LABEL: Record<Final['source'], string> = {
   register: 'Compliance register',
   documents: 'Official documents',
   web: 'Official website (live, not reviewed)',
@@ -30,45 +35,99 @@ const SOURCE_LABEL = {
   none: 'No verified answer',
 }
 
-/** Show text with [n] citation markers as small links to the matching source. */
-function AnswerText({ text, sources, turnId }: { text: string; sources: Source[]; turnId: number }) {
-  const parts = text.split(/(\[\d\])/g)
+// Field labels of a register answer ("Due: ...", "Rate: ...") shown in bold.
+const LABEL = /^(Due|Rate|Rates|Late fee \/ penalty|Applies to|Where|Relief|Note|Caution|Source|Related):\s*/
+const LINK_OR_CITE = /(https?:\/\/[^\s,;)]+|\[\d+\])/g
+
+/** One line: [n] markers become links to the source below, URLs become links. */
+function Inline({ text, sources, turnId }: { text: string; sources: Source[]; turnId: number }) {
   return (
-    <p className="answer-text">
-      {parts.map((part, i) => {
-        const m = part.match(/^\[(\d)\]$/)
-        if (m && sources.some((s) => s.n === Number(m[1])))
+    <>
+      {text.split(LINK_OR_CITE).map((part, i) => {
+        const cite = part.match(/^\[(\d+)\]$/)
+        if (cite && sources.some((s) => s.n === Number(cite[1])))
           return (
-            <a key={i} className="cite" href={`#src-${turnId}-${m[1]}`}>
-              {m[1]}
+            <a key={i} className="cite" href={`#src-${turnId}-${cite[1]}`} aria-label={`Source ${cite[1]}`}>
+              {cite[1]}
             </a>
           )
-        return <span key={i}>{part}</span>
+        if (/^https?:\/\//.test(part))
+          return (
+            <a key={i} href={part} target="_blank" rel="noreferrer" className="url">
+              {part.replace(/^https?:\/\/(www\.)?/, '')}
+            </a>
+          )
+        return <Fragment key={i}>{part}</Fragment>
       })}
-    </p>
+    </>
   )
+}
+
+/** The answer, line by line: part headings for split questions, bold field labels, a highlighted caution. */
+function AnswerText({ final, turnId }: { final: Final; turnId: number }) {
+  const multi = (final.parts?.length ?? 0) > 1
+  const blocks: ReactNode[] = []
+  final.answer.split('\n').forEach((line, i) => {
+    if (!line.trim()) return
+    if (multi && /^\d+\.\s.+\?$/.test(line)) {
+      blocks.push(<h3 key={i} className="part-q">{line}</h3>)
+      return
+    }
+    const label = line.match(LABEL)
+    const rest = label ? line.slice(label[0].length) : line
+    blocks.push(
+      <p key={i} className={label?.[1] === 'Caution' ? 'line caution' : 'line'}>
+        {label && <strong>{label[1]}: </strong>}
+        <Inline text={rest} sources={final.sources} turnId={turnId} />
+      </p>,
+    )
+  })
+  return <div className="answer-text">{blocks}</div>
 }
 
 function Sources({ sources, turnId }: { sources: Source[]; turnId: number }) {
   if (!sources.length) return null
   return (
-    <ol className="sources">
-      {sources.map((s) => (
-        <li key={s.n} id={`src-${turnId}-${s.n}`}>
-          <span className="src-n">{s.n}</span>
-          <div>
-            {s.link ? (
-              <a href={s.link} target="_blank" rel="noreferrer">
-                {s.title || s.link}
-              </a>
-            ) : (
-              <span>{s.title}</span>
-            )}
-            {s.as_of && <div className="as-of">As of: {s.as_of}</div>}
-          </div>
-        </li>
-      ))}
-    </ol>
+    <details className="sources" open>
+      <summary>Sources ({sources.length})</summary>
+      <ol>
+        {sources.map((s) => (
+          <li key={s.n} id={`src-${turnId}-${s.n}`}>
+            <span className="src-n">{s.n}</span>
+            <div>
+              {s.link ? (
+                <a href={s.link} target="_blank" rel="noreferrer">
+                  {s.title || s.link}
+                </a>
+              ) : (
+                <span>{s.title}</span>
+              )}
+              {s.as_of && <div className="as-of">As of: {s.as_of}</div>}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </details>
+  )
+}
+
+function CopyButton({ text }: { text: string }) {
+  const [done, setDone] = useState(false)
+  return (
+    <button
+      className="ghost small"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text)
+          setDone(true)
+          setTimeout(() => setDone(false), 1500)
+        } catch {
+          /* clipboard not allowed: nothing to do */
+        }
+      }}
+    >
+      {done ? 'Copied' : 'Copy'}
+    </button>
   )
 }
 
@@ -89,15 +148,14 @@ function Rating({ turn, onRated }: { turn: Turn; onRated: (r: 1 | -1) => void })
     }
   }
 
-  if (turn.rated)
-    return <div className="rated">Thanks for the feedback.</div>
+  if (turn.rated) return <span className="rated">Thanks for the feedback.</span>
   return (
-    <div className="rating">
+    <span className="rating">
       {!asking ? (
         <>
-          <span>Was this helpful?</span>
-          <button className="ghost" onClick={() => submit(1)} aria-label="Helpful">👍</button>
-          <button className="ghost" onClick={() => setAsking(true)} aria-label="Not helpful">👎</button>
+          <span>Helpful?</span>
+          <button className="ghost small" onClick={() => submit(1)} aria-label="Helpful">👍</button>
+          <button className="ghost small" onClick={() => setAsking(true)} aria-label="Not helpful">👎</button>
         </>
       ) : (
         <form
@@ -109,54 +167,72 @@ function Rating({ turn, onRated }: { turn: Turn; onRated: (r: 1 | -1) => void })
         >
           <input autoFocus value={comment} maxLength={1000} onChange={(e) => setComment(e.target.value)}
             placeholder="What was wrong? (optional)" />
-          <button type="submit">Send</button>
-          <button type="button" className="ghost" onClick={() => setAsking(false)}>Cancel</button>
+          <button type="submit" className="small">Send</button>
+          <button type="button" className="ghost small" onClick={() => setAsking(false)}>Cancel</button>
         </form>
       )}
       {error && <span className="error-text">{error}</span>}
-    </div>
+    </span>
   )
+}
+
+/** Seconds since the question was asked, ticking while the answer is on its way. */
+function Elapsed({ started }: { started: number }) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  return <span className="elapsed">{Math.max(0, Math.round((now - started) / 1000))} s</span>
 }
 
 function TurnView({ turn, onRated, onAsk, last }: {
   turn: Turn; onRated: (r: 1 | -1) => void; onAsk: (q: string) => void; last: boolean
 }) {
+  const final = turn.final
   return (
     <div className="turn">
       <div className="question">{turn.question}</div>
       <div className="bot">
-        {turn.final ? (
+        {final ? (
           <>
-            <div className={`badge ${turn.final.source}`}>
-              {SOURCE_LABEL[turn.final.source]}
+            <div className={`badge ${final.source}`}>
+              {SOURCE_LABEL[final.source]}
               {turn.seconds !== undefined && <span className="secs"> · {turn.seconds.toFixed(0)} s</span>}
             </div>
-            {turn.final.notes?.map((n) => <p key={n} className="period-note">{n}</p>)}
-            <AnswerText text={turn.final.answer} sources={turn.final.sources} turnId={turn.id} />
-            {turn.final.source === 'clarify' ? (
+            {final.notes?.map((n) => <p key={n} className="period-note">{n}</p>)}
+            <AnswerText final={final} turnId={turn.id} />
+            {final.source === 'clarify' ? (
               <div className="examples">
-                {turn.final.options?.map((o) => (
+                {final.options?.map((o) => (
                   <button key={o.label} className="chip" disabled={!last} onClick={() => onAsk(turn.question + o.append)}>
                     {o.label}
                   </button>
                 ))}
-                {turn.final.free_text && last && <span className="hint">or type your answer below with the State name</span>}
+                {final.free_text && last && <span className="hint">or type your answer below with the State name</span>}
               </div>
             ) : (
-              <Sources sources={turn.final.sources} turnId={turn.id} />
+              <Sources sources={final.sources} turnId={turn.id} />
             )}
-            {turn.final.note && <p className="web-note">{turn.final.note}</p>}
-            {turn.final.source !== 'none' && turn.final.source !== 'clarify' && (
+            {final.note && <p className="web-note">{final.note}</p>}
+            {final.source !== 'none' && final.source !== 'clarify' && (
               <p className="disclaimer">Draft dataset, not legal advice. Check the source before relying on it.</p>
             )}
-            {turn.final.source !== 'clarify' && <Rating turn={turn} onRated={onRated} />}
+            {final.source !== 'clarify' && (
+              <div className="actions">
+                <CopyButton text={final.answer} />
+                <Rating turn={turn} onRated={onRated} />
+              </div>
+            )}
           </>
         ) : turn.error ? (
           <div className="error-text">{turn.error}</div>
         ) : (
           <>
-            <div className="status">
-              <span className="spinner" /> Searching…
+            <div className="status" role="status" aria-live="polite">
+              <span className="spinner" />
+              <span>{turn.status || 'Searching…'}</span>
+              <Elapsed started={turn.started} />
             </div>
             {turn.draft && (
               <div className="draft">
@@ -171,16 +247,32 @@ function TurnView({ turn, onRated, onAsk, last }: {
   )
 }
 
+/** Finished turns from this browser tab, so a reload keeps the chat. */
+function loadTurns(): Turn[] {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(STORE_KEY) || '[]') as Turn[]
+    return saved.filter((t) => t.final || t.error)
+  } catch {
+    return []
+  }
+}
+
 export default function App() {
-  const [turns, setTurns] = useState<Turn[]>([])
+  const [turns, setTurns] = useState<Turn[]>(loadTurns)
   const [input, setInput] = useState('')
   const abortRef = useRef<AbortController | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const busy = turns.some((t) => !t.final && !t.error)
+  const lastFinal = turns[turns.length - 1]?.final
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" })
-  }, [turns.length, turns[turns.length - 1]?.final])
+    endRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [turns.length, lastFinal])
+
+  useEffect(() => {
+    sessionStorage.setItem(STORE_KEY, JSON.stringify(turns.filter((t) => t.final || t.error)))
+  }, [turns])
 
   const update = (id: number, change: (t: Turn) => Partial<Turn>) =>
     setTurns((all) => all.map((t) => (t.id === id ? { ...t, ...change(t) } : t)))
@@ -210,19 +302,33 @@ export default function App() {
       const stopped = (err as Error).name === 'AbortError'
       update(id, () => ({ error: stopped ? 'Stopped.' : 'Could not reach the server. Is it running?' }))
     }
+    inputRef.current?.focus()
+  }
+
+  function newChat() {
+    abortRef.current?.abort()
+    setTurns([])
+    setInput('')
+    inputRef.current?.focus()
   }
 
   return (
     <div className="app">
       <header>
-        <h1>Compliance assistant</h1>
-        <p>GST, TDS, Companies Act, EPF and ESI. Answers come only from the compliance register and official documents.</p>
+        <div>
+          <h1>Compliance assistant</h1>
+          <p>GST, TDS and income tax, Companies Act, LLP, FEMA, EPF, ESI and labour. Answers come only from the
+            compliance register and official documents.</p>
+        </div>
+        {turns.length > 0 && (
+          <button className="ghost" onClick={newChat}>New chat</button>
+        )}
       </header>
 
       <main>
         {turns.length === 0 && (
           <div className="empty">
-            <p>Try a question:</p>
+            <p>Ask about a due date, rate, form or penalty. You can ask two or three things at once.</p>
             <div className="examples">
               {EXAMPLES.map((q) => (
                 <button key={q} className="chip" onClick={() => ask(q)}>
@@ -247,20 +353,23 @@ export default function App() {
         }}
       >
         <div className="question-box">
-        <textarea
-          value={input}
-          maxLength={MAX_QUESTION}
-          rows={2}
-          placeholder="Ask about a due date, form, penalty or rule…"
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault()
-              ask(input)
-            }
-          }}
-        />
-        <span className={input.length >= MAX_QUESTION ? 'counter full' : 'counter'}>{input.length}/{MAX_QUESTION}</span>
+          <textarea
+            ref={inputRef}
+            autoFocus
+            value={input}
+            maxLength={MAX_QUESTION}
+            rows={2}
+            aria-label="Your question"
+            placeholder="Ask about a due date, form, rate, penalty or rule…  (Enter to send, Shift+Enter for a new line)"
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                ask(input)
+              }
+            }}
+          />
+          <span className={input.length >= MAX_QUESTION ? 'counter full' : 'counter'}>{input.length}/{MAX_QUESTION}</span>
         </div>
         {busy ? (
           <button type="button" onClick={() => abortRef.current?.abort()}>Stop</button>
